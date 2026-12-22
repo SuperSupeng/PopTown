@@ -69,3 +69,13 @@
   color: inherit;
   cursor: pointer;
 }
+.pt-settings { min-width:0; border-top:1px dashed #c0956b; padding-top:10px; }
+.pt-settings details, .pt-settings form, .pt-settings .pt-case { margin:8px 0; padding:10px; border-radius:10px; background:#fff6df; }
+.pt-settings summary { cursor:pointer; font-weight:750; color:#523143; padding:6px 0; }
+.pt-settings p, .pt-settings small { display:block; margin:8px 0; line-height:1.65; }
+.pt-settings button { color:#fff6df; font:inherit; font-weight:700; background:#563049; min-height:44px; padding:7px 12px; border:0; border-radius:8px; margin:4px 5px 4px 0; }
+.pt-settings button:disabled { opacity:.6; }
+.pt-settings button.pt-danger { color:#902e32; background:transparent; text-decoration:underline; }
+.pt-settings .hb-field { display:block; margin:5px 0; width:100%; max-width:100%; min-width:0; }
+.pt-settings dd { margin:0; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pt-settings [role=status] { color:#186658; font-weight:700; }

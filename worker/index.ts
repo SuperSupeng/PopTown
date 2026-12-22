@@ -3,6 +3,7 @@ import { isCloudRequest, isRoomRequest, isSocket } from '../shared/routes.mjs'
 import { DurableObject } from 'cloudflare:workers'
 import { harborSource } from '../server/harbor.mjs'
 import { readSpace } from '../shared/room.mjs'
+import { rememberRoom, retireRoom } from '../server/resident-data.mjs'
 import { accountMail } from '../server/account-mail.mjs'
 import { resolveIdentity, roomOwner } from '../server/identity.mjs'
 import { setupRoom, roomHandler } from '../server/room-api.mjs'
@@ -31,6 +32,8 @@ export class PopTownRoomDO extends DurableObject<Env> {
   private street?: ReturnType<typeof createMainWorld>
   private readonly sockets = new Map<WebSocket, HibernatingSocket>()
   private scheduledAlarm: number | null = null
+  private roomDue: number | null = null
+  private retireDue: number | null = null
   private visitors = new Map<string, { start: number; weight: number }>()
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -49,8 +52,9 @@ export class PopTownRoomDO extends DurableObject<Env> {
             ),
       {
         mail: accountMail(env),
-        remoteOwner: (space: string, token: string, secret: string) =>
-          env.TOWN_ROOM.getByName('room:town').resolveResident(space, token, secret),
+        operator: (token, secret) => env.TOWN_ROOM.getByName('room:town').isOperator(token, secret),
+        remoteOwner: (space: string, token: string, secret: string, remember = false) =>
+          env.TOWN_ROOM.getByName('room:town').resolveResident(space, token, secret, remember),
       },
     )
     this.bay = createBayHub(connect, {
@@ -59,11 +63,47 @@ export class PopTownRoomDO extends DurableObject<Env> {
     })
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
     this.restoreSockets()
+    this.scheduleCleanup()
   }
 
-  resolveResident(space: string, token: string, secret: string): string | null {
+  isOperator(token: string, secret: string): boolean {
     const root = resolveIdentity(this.db, token, secret)
+    return !!root && !!accountMail(this.env)?.isOperator(this.db, roomOwner('town', root))
+  }
+
+  resolveResident(space: string, token: string, secret: string, remember = false): string | null {
+    const root = resolveIdentity(this.db, token, secret)
+    if (root && remember) rememberRoom(this.db, root, space)
     return root ? roomOwner(space, root) : null
+  }
+
+  // Service-binding RPC only. A receipt also stops a stale in-flight owner lookup.
+  retireResident(person: string) {
+    this.ctx.storage.transactionSync(() => {
+      if (this.db.prepare('SELECT 1 FROM retired_visitors WHERE person=?').get(person)) return
+      retireRoom(this.db, person)
+      this.db.prepare('INSERT INTO retired_visitors VALUES(?)').run(person)
+    })
+  }
+
+  private scheduleCleanup(delay = 1000) {
+    this.retireDue = this.db.prepare('SELECT 1 FROM retire_queue LIMIT 1').get() ? Date.now() + delay : null
+    this.syncAlarm(this.roomDue)
+  }
+
+  private async drainRetirements() {
+    const batch = this.db.prepare('SELECT person,space FROM retire_queue ORDER BY rowid LIMIT 8').all()
+    let failed = false
+    for (const entry of batch) {
+      try {
+        await this.env.TOWN_ROOM.getByName('room:' + entry.space).retireResident(String(entry.person))
+        this.db.prepare('DELETE FROM retire_queue WHERE person=?').run(entry.person)
+      } catch {
+        failed = true
+        console.error({ event: 'room_cleanup_pending' })
+      }
+    }
+    this.scheduleCleanup(failed ? 60000 : 1000)
   }
 
   readHarborWork(space: string, owner: string, id: string, shareText = false): string {
@@ -104,6 +144,8 @@ export class PopTownRoomDO extends DurableObject<Env> {
   }
 
   private syncAlarm(at: number | null) {
+    this.roomDue = at
+    if (this.retireDue !== null) at = Math.min(at ?? Infinity, this.retireDue)
     if (at === null) {
       if (this.scheduledAlarm !== null) {
         this.scheduledAlarm = null
@@ -164,6 +206,7 @@ export class PopTownRoomDO extends DurableObject<Env> {
         return new Response(null, { status: 101, webSocket: pair[0] })
       }
       await this.api(req, res, missing)
+      if (path === '/account-api' && request.method === 'POST') this.scheduleCleanup()
       return res.result ?? missing()
     }
     const main = this.mainWorld()
@@ -217,7 +260,11 @@ export class PopTownRoomDO extends DurableObject<Env> {
 
   async alarm() {
     this.scheduledAlarm = null
-    this.bay.tick(Date.now())
+    const now = Date.now()
+    const cleanup = this.retireDue !== null
+    this.bay.tick(now)
+    if (cleanup) await this.drainRetirements()
+    else this.syncAlarm(this.roomDue)
   }
 }
 

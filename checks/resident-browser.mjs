@@ -1,6 +1,7 @@
 // Real browser smoke test against an ephemeral localhost town. No saved user
 // profiles, production hosts, screenshots or trace files containing codes.
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -117,6 +118,21 @@ try {
   await me(replacement).click()
   await button(replacement, '镇民护照').click()
   await replacement.getByText('r***@example.org', { exact: true }).waitFor()
+  const download = replacement.waitForEvent('download')
+  await button(replacement, '导出我的数据').click()
+  const file = await download
+  assert.match(file.suggestedFilename(), /^PopTown-.*\.json$/)
+  const archive = JSON.parse((await import('node:fs')).readFileSync(await file.path(),'utf8'))
+  assert.equal(archive.profile.name, '云游画家')
+  assert.ok(!JSON.stringify(archive).includes('ptd_'))
+  await replacement.getByText('隐私与小镇公约',{exact:true}).click()
+  await replacement.getByText('举报、申诉与体验测试',{exact:false}).click()
+  await button(replacement,'我不会编程，参加').click()
+  await button(replacement,'退出并删除统计').click()
+  await button(replacement,'我不会编程，参加').waitFor()
+  await button(replacement,'注销账号').click()
+  await button(replacement,'取消').click()
+  assert.ok(await replacement.locator('.resident').evaluate(node=>node.scrollWidth<=node.clientWidth+1))
   await button(replacement, '退出登录').click()
   await Promise.all([replacement.waitForEvent('load'), button(replacement, '确认退出').click()])
   await button(replacement, '取个昵称').waitFor()
@@ -127,6 +143,64 @@ try {
   await me(replacement).click()
   await button(replacement, '游客 · 登录或注册').waitFor()
   assert.notEqual(await replacement.getByLabel('昵称', { exact: true }).inputValue(), '云游画家')
+  // Advance just the isolated fixture's email cooldown, never a deployed system.
+  function expireCooldown() {
+    const db = new DatabaseSync(join(directory, 'new.sqlite'))
+    try { db.exec("UPDATE login_limits SET expires=0 WHERE bucket LIKE 'cool:%'") }
+    finally { db.close() }
+  }
+  // A second independent profile verifies the direct login entry on a touch viewport.
+  const second = await device(390, 844)
+  await button(second, '已有身份？登录').click()
+  await second.getByLabel('常用邮箱', {exact:true}).fill('second@example.org')
+  await button(second,'发送验证码').click()
+  await second.getByLabel('6 位邮箱验证码',{exact:true}).waitFor()
+  await second.getByLabel('6 位邮箱验证码',{exact:true}).fill(latest)
+  await button(second,'验证邮箱').click()
+  await Promise.all([second.waitForEvent('load'),button(second,'保存当前身份').click()])
+  await me(second).click()
+  await button(second,'镇民护照').click()
+  await button(second,'换绑邮箱').click()
+  await second.getByLabel('原邮箱',{exact:true}).waitFor()
+  async function verifyChange(field, email) {
+    expireCooldown()
+    await second.getByLabel(field,{exact:true}).fill(email)
+    await button(second,'发送验证邮件').click()
+    const input = second.getByLabel(/六位验证码/)
+    await input.waitFor()
+    await input.fill(latest)
+    await button(second,'核对验证码').click()
+    await input.waitFor({state:'hidden'})
+  }
+  await verifyChange('原邮箱','second@example.org')
+  await verifyChange('新邮箱','updated@example.org')
+  await button(second,'确认换绑').click()
+  await second.getByText('u***@example.org',{exact:true}).waitFor()
+  const returning = await device(360,740)
+  expireCooldown()
+  await button(returning,'已有身份？登录').click()
+  await returning.getByLabel('常用邮箱',{exact:true}).fill('updated@example.org')
+  await button(returning,'发送验证码').click()
+  const incoming = returning.getByLabel('6 位邮箱验证码',{exact:true})
+  await incoming.waitFor()
+  await incoming.fill(latest)
+  await button(returning,'验证邮箱').click()
+  await Promise.all([returning.waitForEvent('load'),button(returning,'登录原账号').click()])
+  await second.reload()
+  await me(second).click()
+  await button(second,'镇民护照').click()
+  await button(second,'让它退出').click()
+  await button(second,'让它退出').waitFor({state:'hidden'})
+  await returning.reload()
+  await returning.getByLabel('常用邮箱',{exact:true}).waitFor()
+  await button(second,'注销账号').click()
+  await verifyChange('原邮箱','updated@example.org')
+  const permanent = button(second,'确认永久注销')
+  assert.equal(await permanent.isDisabled(),true)
+  await second.getByLabel('输入 CLOSE 确认永久注销').fill('CLOSE')
+  await Promise.all([second.waitForEvent('load'),permanent.click()])
+  await button(second,'取个昵称').waitFor()
+  console.log('PASS opt-in, personal archive, email change, second login, revocation and closure')
   const direct = await browser.newPage()
   await direct.goto(url + '&living=home')
   await direct.getByRole('dialog').first().waitFor()

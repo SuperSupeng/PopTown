@@ -1,6 +1,6 @@
 {
   "name": "poptown",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "A multiplayer pixel town for making things, opening resident shops and sharing work across towns.",
   "license": "Apache-2.0",
   "type": "module",
@@ -13,6 +13,8 @@
     "build": "tsc -b && vite build && node scripts/pack-scenes.mjs",
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.worker.json --noEmit",
     "test": "vitest run",
+    "test:capacity": "node checks/capacity.mjs",
+    "probe": "node scripts/probe.mjs",
     "test:streams": "NODE_OPTIONS=--import=./checks/streams.mjs node node_modules/vitest/vitest.mjs run && node --import ./checks/streams.mjs --test checks/*.test.mjs",
     "preview": "node server/start.mjs",
     "start": "node server/start.mjs",

@@ -47,3 +47,4 @@ wait_for_edge 8787 "$worker_pid"
 pages_pid=$!
 wait_for_edge 8788 "$pages_pid"
 node scripts/check-cloudflare.mjs
+node scripts/probe.mjs http://127.0.0.1:8788 --release

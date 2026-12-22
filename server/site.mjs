@@ -176,7 +176,9 @@ function realTarget(path) {
   return resolve(realpathSync(parent), relative(parent, full))
 }
 
-export function createSite({ dist = 'dist', dbFile, craftFile, publicOrigin, mcpKey, mail } = {}) {
+export function createSite({ dist = 'dist', dbFile, craftFile, publicOrigin, mcpKey, mail, realtimeLimit = 768 } = {}) {
+  if (!Number.isSafeInteger(realtimeLimit) || realtimeLimit < 1 || realtimeLimit > 2048)
+    throw Error('Realtime connection limit must be between 1 and 2048')
   const root = realTarget(dist)
   const webFolders = [root, realTarget(resolve(root, '../public'))]
   for (const path of [dbFile, craftFile]) {
@@ -250,11 +252,11 @@ export function createSite({ dist = 'dist', dbFile, craftFile, publicOrigin, mcp
   })
   const realtime = new EventEmitter()
   runtime.attachWebSocket(realtime)
-  attachBay(realtime, api.connect)
+  attachBay(realtime, api.connect, realtimeLimit)
   const upgraded = new Set()
   server.on('upgrade', (req, socket, head) => {
     const path = req.url.split('?')[0]
-    if (!sameSite(req) || !isSocket(path) || !allow(req, 5) || upgraded.size >= 768) return socket.destroy()
+    if (!sameSite(req) || !isSocket(path) || !allow(req, 5) || upgraded.size >= realtimeLimit) return socket.destroy()
     upgraded.add(socket)
     socket.once('close', () => upgraded.delete(socket))
     realtime.emit('upgrade', req, socket, head)

@@ -19,12 +19,12 @@ const post = {
 }
 const path = '/trail-api?space=river'
 const guest = () => ({ id: randomUUID() })
-function fixture(t, delivery, disabled = false) {
+function fixture(t, delivery, disabled = false, operator) {
   const sent = []
   const mail = disabled
     ? null
     : accountMail(
-        { POPTOWN_IDENTITY_KEY: randomBytes(32).toString('hex') },
+        { POPTOWN_IDENTITY_KEY: randomBytes(32).toString('hex'), POPTOWN_OPERATOR_EMAIL: operator },
         delivery || (async (m) => sent.push(m)),
       )
   const api = createCupAPI(':memory:', mail)
@@ -285,4 +285,79 @@ test('sign-in mail uses one copyable six-digit code in each language and body fo
     await assert.rejects(mail.send({ email, code, challenge: randomUUID(), lang: 'zh' }))
   }
   assert.equal(fetchMock.mock.callCount(), 2)
+})
+
+test('a device must prove both mailboxes, and closing retires the guest and known rooms', async (t) => {
+  const { db, call, sent, enroll } = fixture(t)
+  const g = guest(), other = guest()
+  await call(g, post, 200, path)
+  await call(other, { ...post, title: 'someone else' }, 200, path)
+  const a = await enroll(g)
+  const fresh = () => db.exec('DELETE FROM login_limits')
+  const prove = async (purpose, email, current) => {
+    fresh()
+    const { challenge } = await call(a, { action: 'send', purpose, email, current })
+    const code = sent.at(-1).code
+    await call(a, { action: 'verify', code, challenge }, 400)
+    return call(a, { action: 'verify', purpose, challenge, code })
+  }
+  const b = await (async () => { fresh(); return enroll(guest()) })()
+  const dump = await call(a, { action: 'export' }, 200, '/care-api?space=river')
+  assert.equal(dump.data.works.length, 1)
+  assert.equal(dump.data.works[0].title, post.title)
+  assert.ok(!JSON.stringify(dump).includes(roomOwner('river', g.id)))
+  await call(other, { action: 'export' }, 401, '/care-api')
+  const next = 'second@example.org'
+  await call(a, { action: 'send', email: next, purpose: 'replacement' }, 400)
+  const current = await prove('current', email)
+  const replacement = await prove('replacement', next, current)
+  const update = { action: 'changeEmail', current, replacement }
+  await call(b, update, 400)
+  await call(a, { action: 'close', current, confirm: 'CLOSE' }, 400)
+  assert.equal((await call(a, update)).account.hint, 's***@example.org')
+  await call(a, update, 400)
+  await call(b, null, 401)
+  fresh()
+  const c = await enroll(guest(), next)
+  assert.equal((await call(c, null)).profile.name, profile.name)
+  const close = { action: 'close', current: await prove('close', next) }
+  await call(a, close, 400)
+  assert.equal((await call(a, { ...close, confirm: 'CLOSE' })).closed, true)
+  await call(a, null, 401)
+  await call(c, null, 401)
+  await call(g, null, 401, path)
+  assert.equal(db.prepare('SELECT count(*) n FROM trails').get().n, 1)
+  assert.equal(db.prepare('SELECT title FROM trails').get().title, 'someone else')
+  assert.equal(db.prepare('SELECT wrapped FROM residents').get().wrapped, '')
+})
+
+test('room reports require a verified operator, support appeals and never expose owner IDs', async t => {
+  const { db, call, enroll } = fixture(t, undefined, false, 'ops@example.org')
+  const author = guest(), viewer = guest(), operator = await enroll(guest(), 'ops@example.org')
+  const care = (user, msg, status=200) => call(user, msg, status, '/care-api?space=river')
+  await care(author,{action:'participate', coder:false})
+  await call(author, post, 200, path)
+  const { items } = await care(viewer, null)
+  assert.equal(items.length, 1)
+  assert.ok(!JSON.stringify(items).includes(roomOwner('river',author.id)))
+  const report = {action:'report', item:items[0].id, kind:'trail', reason:'spam',note:'fictional case'}
+  await care(viewer, report)
+  await care(viewer, report)
+  const desk = await care(operator,null)
+  assert.equal(desk.queue.length, 1)
+  assert.equal(desk.totals.quick, 1)
+  assert.equal((await care(author,null)).queue, undefined)
+  const decision = {action:'decide',id:desk.queue[0].id,revision:1,result:'paused'}
+  await care(viewer,decision,403)
+  await care(operator,decision)
+  await care(operator,decision,409)
+  assert.equal((await care(viewer,null)).items.length,0)
+  await call(author,post,403,path)
+  const appeal = {action:'appeal',id:decision.id,revision:2,note:'please review'}
+  await care(viewer,appeal,409)
+  await care(author,appeal)
+  await care(operator,{...decision,result:'restored',revision:3})
+  assert.equal((await care(viewer,null)).items.length,1)
+  await care(author,{action:'optOut'})
+  assert.equal(db.prepare('SELECT count(*) n FROM study').get().n,0)
 })

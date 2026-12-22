@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi, afterEach } from 'vitest'
 import { createBayHub } from '../server/bay-live.mjs'
 import { createMainWorld } from '../server/main-world.mjs'
 
@@ -47,7 +47,10 @@ function mockSocket() {
 }
 
 describe('WebSocket Hibernation state recovery and alarms', () => {
-  it('restores bay room members across hibernation eviction and drives timers via alarms', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+  it.each([10, 3590])('restores members and schedules the earliest alarm at second %i of the hour', (seconds) => {
+    const hour = Date.UTC(2026, 10, 1, 12)
+    vi.spyOn(Date, 'now').mockReturnValue(hour + seconds * 1000)
     let scheduled: number | null = null
     const hub1 = createBayHub(undefined, {
       timers: 'alarm',
@@ -107,7 +110,11 @@ describe('WebSocket Hibernation state recovery and alarms', () => {
       festival: { end: number; outcome: string }
     }
     expect(started.festival.outcome).toBe('playing')
-    expect(scheduled2).toBe(started.festival.end)
+    expect(scheduled2).toBe(Math.min(started.festival.end, hour + 3600000))
+    if (seconds === 3590) {
+      hub2.tick(hour + 3600001)
+      expect(scheduled2).toBe(started.festival.end)
+    }
 
     hub2.tick(started.festival.end + 1)
     const finished = b.sent.at(-1) as { festival: { outcome: string } }

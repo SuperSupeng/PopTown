@@ -2,6 +2,7 @@
 // gateway use this list. Registering a route does not grant authorization.
 export const roomHttp = Object.freeze([
   '/account-api',
+  '/care-api',
   '/cup-api',
   '/trail-api',
   '/play-api',

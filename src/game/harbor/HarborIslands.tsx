@@ -1,3 +1,4 @@
+import { markShared } from '../residentCare'
 import { useState } from 'react'
 import type { Lang } from '../../../shared/street'
 import { space } from '../bayIdentity'
@@ -53,6 +54,7 @@ export default function HarborIslands({ lang }: { lang: Lang }) {
     const link = location.origin + islandLink(lang, item)
     try {
       await navigator.clipboard.writeText(link)
+      markShared()
       tell(t('已复制分镇邀请。', 'Invitation copied.'))
     } catch {
       tell(link)

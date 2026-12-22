@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { check, RequestError } from './request-error.mjs'
 import { commandKey, receipt, record } from './commands.mjs'
+import { retireRoom, setupDirectory, closeRooms } from './resident-data.mjs'
 import { validProfile, seal, open } from './passport.mjs'
 import {
   setupIdentity,
@@ -19,10 +20,13 @@ const minute = 60000
 const invalid = '验证码错误、已过期或已使用，请检查后重试。'
 const unavailable = '这里还没有开通邮箱登录。'
 const limit = '操作太频繁，请稍后再试。'
+const purposes = new Set(['close', 'current', 'replacement'])
+const phase = (stage, purpose) => purpose ? stage + ':' + purpose : stage
 const random = () => randomBytes(24).toString('hex')
 
 export function setupAccounts(db) {
   setupIdentity(db)
+  setupDirectory(db)
   db.exec(
     'CREATE TABLE IF NOT EXISTS identity_config(slot INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL);' +
       'CREATE TABLE IF NOT EXISTS login_codes(address TEXT PRIMARY KEY, challenge TEXT UNIQUE, actor TEXT NOT NULL,' +
@@ -83,7 +87,9 @@ function checkedProfile(profile) {
 
 // Issue, proof and consent are separate. Before mailbox control is proven
 // neither the response nor the email reveals whether an account exists.
-async function sendCode({ db, write, req, mail, actor, msg, command }) {
+async function sendCode({ db, write, req, mail, actor, msg, command, token }) {
+  const purpose = msg.purpose
+  if (purpose !== undefined) check(purposes.has(purpose), invalid)
   const email = normalize(msg.email)
   const address = mail.mac('address', email)
   const hint = email[0] + '***@' + email.split('@')[1]
@@ -93,13 +99,20 @@ async function sendCode({ db, write, req, mail, actor, msg, command }) {
   const expires = now + 10 * minute
   const proof = mail.mac('code', challenge + ':' + code)
   const retry = write(() => {
+    if (purpose) {
+      const { resident } = authenticated(db, token, req)
+      if (purpose === 'replacement') {
+        proofFor(db, actor, msg.current, 'current', resident.address)
+        check(address !== resident.address, '请填写不同的新邮箱。', 409)
+      } else check(address === resident.address, '请填写当前账号的邮箱。', 400)
+    }
     const prior = receipt(db, actor, command)
     if (prior) {
       const row = db
         .prepare(
-          "SELECT challenge,expires FROM login_codes WHERE address=? AND challenge=? AND actor=? AND phase='code' AND expires>?",
+          "SELECT challenge,expires FROM login_codes WHERE address=? AND challenge=? AND actor=? AND phase=? AND expires>?",
         )
-        .get(address, prior.reference, actor, now)
+        .get(address, prior.reference, actor, phase('code', purpose), now)
       check(row, '请重新获取验证码。', 409)
       return row
     }
@@ -121,15 +134,15 @@ async function sendCode({ db, write, req, mail, actor, msg, command }) {
   })
   if (retry) return retry
   try {
-    await mail.send({ email, code, challenge, lang: msg.lang })
+    await mail.send({ email, code, challenge, lang: msg.lang, purpose })
   } catch {
     write(() => db.prepare("DELETE FROM login_codes WHERE challenge=? AND phase='pending'").run(challenge))
     throw new RequestError('验证码未能送出，请稍后再试。', 503)
   }
   return write(() => {
     const changed = db
-      .prepare("UPDATE login_codes SET phase='code' WHERE challenge=? AND phase='pending'")
-      .run(challenge)
+      .prepare("UPDATE login_codes SET phase=? WHERE challenge=? AND phase='pending'")
+      .run(phase('code', purpose), challenge)
     check(changed.changes === 1 && !receipt(db, actor, command), invalid, 409)
     record(db, actor, command, challenge)
     return { challenge, expires }
@@ -145,15 +158,41 @@ function lookup(db, actor, msg, phase) {
   return row
 }
 
-function verify({ db, write, actor, mail, msg, token }) {
+function authenticated(db, token, req) {
+  check(isDevice(token), '请先登录。', 401)
+  const root = requireIdentity(db, token, deviceSecret(req))
+  const owner = ownerOf(root)
+  const resident = db.prepare('SELECT address FROM residents WHERE owner=?').get(owner)
+  check(resident, invalid, 401)
+  return { root, owner, resident }
+}
+
+function proofFor(db, actor, proof, purpose, address) {
+  check(proof && typeof proof.grant === 'string' && /^[a-f0-9]{48}$/.test(proof.grant), invalid)
+  const row = lookup(db, actor, proof, 'approved:' + purpose)
+  check(row.proof === digest(proof.grant) && (!address || row.address === address), invalid)
+  return row
+}
+
+function verify({ db, write, actor, mail, msg, token, req }) {
   check(typeof msg.code === 'string' && /^\d{6}$/.test(msg.code), invalid)
   const result = write(() => {
-    const row = lookup(db, actor, msg, 'code')
+    if (msg.purpose !== undefined) {
+      check(purposes.has(msg.purpose), invalid)
+      authenticated(db, token, req)
+    }
+    const row = lookup(db, actor, msg, phase('code', msg.purpose))
     const proof = mail.mac('code', row.challenge + ':' + msg.code)
     if (!timingSafeEqual(Buffer.from(row.proof), Buffer.from(proof))) {
       if (row.attempts >= 4) db.prepare('DELETE FROM login_codes WHERE address=?').run(row.address)
       else db.prepare('UPDATE login_codes SET attempts=attempts+1 WHERE address=?').run(row.address)
       return null // Commit the failed attempt before returning a generic error.
+    }
+    if (msg.purpose) {
+      const grant = random()
+      db.prepare('UPDATE login_codes SET phase=?, proof=?,expires=? WHERE challenge=?')
+        .run('approved:' + msg.purpose, digest(grant), Date.now() + 10 * minute, row.challenge)
+      return { grant, challenge: row.challenge }
     }
     const prior = db.prepare('SELECT owner FROM residents WHERE address=?').get(row.address)
     const intention = prior ? 'login' : 'register'
@@ -228,6 +267,37 @@ function finish({ db, mail, actor, msg, token, req }) {
   return { secret, data: { id, ...accountView(db, ownerOf(root), id), sameGuest: root === token } }
 }
 
+// Both grants, the current device and mailbox ownership are checked again inside
+// the mutation transaction. A normal sign-in proof cannot be promoted to either action.
+function changeIdentity({ db, mail, actor, msg, req, token, distributed }) {
+  const { owner, resident, root } = authenticated(db, token, req)
+  const close = msg.action === 'close'
+  proofFor(db, actor, msg.current, close ? 'close' : 'current', resident.address)
+  if (close) {
+    check(msg.confirm === 'CLOSE', '请再次确认注销。')
+    // A non-login tombstone prevents an old browser from reclaiming the guest.
+    db.prepare("UPDATE residents SET address=?,hint='',wrapped='',profile='{}',revision=revision+1 WHERE owner=?")
+      .run('closed:' + owner, owner)
+    db.prepare('DELETE FROM resident_devices WHERE owner=?').run(owner)
+    closeRooms(db, root, distributed)
+    retireRoom(db, owner)
+    db.prepare('UPDATE harbor_works SET hidden=1 WHERE owner=?').run(owner)
+    db.prepare('DELETE FROM harbor_passports WHERE owner=?').run(owner)
+    db.prepare('DELETE FROM harbor_recovery WHERE owner=?').run(owner)
+    db.prepare('DELETE FROM passport_delivery WHERE owner=? OR receiver=?').run(owner, owner)
+    db.prepare('DELETE FROM login_codes WHERE actor=? OR address=?').run(actor, resident.address)
+    return { secret: '', data: { closed: true } }
+  }
+  const next = proofFor(db, actor, msg.replacement, 'replacement')
+  check(!db.prepare('SELECT 1 FROM residents WHERE address=?').get(next.address), '此邮箱已绑定账号。', 409)
+  db.prepare('UPDATE residents SET address=?,hint=?,wrapped=?,revision=revision+1 WHERE owner=?')
+    .run(next.address, next.hint, seal(mail.keyFor(next.address), root), owner)
+  db.prepare('DELETE FROM resident_devices WHERE owner=? AND id<>?').run(owner, token)
+  db.prepare('DELETE FROM login_codes WHERE actor=? OR address=? OR address=?')
+    .run(actor, resident.address, next.address)
+  return { data: { localTag: mail.mac('local-drafts', next.address), account: accountView(db, owner, token) } }
+}
+
 function manage({ db, token, req, msg, actor, command }) {
   check(isDevice(token), '请先登录。', 401)
   const owner = ownerOf(requireIdentity(db, token, deviceSecret(req)))
@@ -251,26 +321,27 @@ function manage({ db, token, req, msg, actor, command }) {
   return { data: accountView(db, owner, token) }
 }
 
-export async function accountRequest({ db, transaction, mail, req, res, token, action: msg }) {
+export async function accountRequest({ db, transaction, mail, req, res, token, action: msg, distributed = false }) {
   const write = (fn) => transaction(db, true, fn)
   const op = msg?.action
   // Receipts never fingerprint OTPs, email addresses, or verification grants.
   const args = {
     db,
     write,
+    distributed,
     mail,
     req,
     token,
     msg,
     actor: digest('account:' + token),
-    command: msg ? commandKey(req, { action: op }) : null,
+    command: msg ? commandKey(req, { action: op, purpose: msg.purpose ?? '' }) : null,
   }
   if (!msg && !isDevice(token))
     return {
       enabled: keyReady(db, mail),
       claimed: !!db.prepare('SELECT 1 FROM residents WHERE owner=?').get(ownerOf(token)),
     }
-  const auth = ['send', 'verify', 'finish'].includes(op)
+  const auth = ['send', 'verify', 'finish', 'changeEmail', 'close'].includes(op)
   if (auth) {
     check(keyReady(db, mail), unavailable, 503)
     check(
@@ -278,6 +349,11 @@ export async function accountRequest({ db, transaction, mail, req, res, token, a
       '请使用 HTTPS 登录。',
       403,
     )
+    if (op === 'close' || op === 'changeEmail') {
+      const result = write(() => changeIdentity(args))
+      if (result.secret !== undefined) res.setHeader('Set-Cookie', sessionCookie(req, result.secret))
+      return result.data
+    }
     if (op === 'send') return sendCode(args)
     if (op === 'verify') return verify(args)
   }

@@ -2,7 +2,7 @@ import { WebSocketServer } from 'ws'
 import { readSpace } from '../shared/room.mjs'
 import { createBayHub } from './bay-live.mjs'
 
-export function attachBay(server, connect) {
+export function attachBay(server, connect, limit = 512) {
   if (!server) return
   const hub = createBayHub(connect)
   const prune = setInterval(() => {
@@ -38,7 +38,7 @@ export function attachBay(server, connect) {
     )
       return socket.destroy()
     const space = readSpace(url.searchParams)
-    if (!space || wss.clients.size >= 512) return socket.destroy()
+    if (!space || wss.clients.size >= limit) return socket.destroy()
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.on('error', () => ws.terminate())
       ws.on('pong', () => awaitingPong.delete(ws))

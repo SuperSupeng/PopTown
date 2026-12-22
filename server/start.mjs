@@ -18,6 +18,7 @@ const { server, shutdown } = createSite({
   dbFile,
   craftFile,
   publicOrigin,
+  realtimeLimit: Number(process.env.POPTOWN_REALTIME_LIMIT || 768),
   mcpKey: process.env.POPTOWN_MCP_KEY,
 })
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => void shutdown())

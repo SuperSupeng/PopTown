@@ -8,6 +8,7 @@ import { living } from './living.mjs'
 import { market } from './cup-market.mjs'
 import { meet } from './cup-meet.mjs'
 import { playTable } from './cup-play.mjs'
+import { checkPublishing, measure } from './town-care.mjs'
 import { scout } from './scout.mjs'
 
 const harborReads = new Set(['export', 'preview', 'browse', 'pickup', 'passport'])
@@ -107,6 +108,7 @@ export async function roomCommand({
         : project(db, path, space, me, params, null, prior.reference)
       return { state, replayed: true }
     }
+    if (action && !(port && harborReads.has(op))) checkPublishing(db, me, action)
     if (port && action) check(drift, '请重新提交。', 409)
     const state = port ? harbor(db, me, drift) : project(db, path, space, me, params, action)
     const reference = port
@@ -118,6 +120,7 @@ export async function roomCommand({
       : path === '/world-api'
         ? state.detail?.id
         : null
+    measure(db, me, path, action)
     record(db, me, command, reference)
     return { state, replayed: false }
   })

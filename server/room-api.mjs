@@ -1,5 +1,7 @@
+import { exportRoom, rememberRoom } from './resident-data.mjs'
+import { careRequest, setupCare } from './town-care.mjs'
 import { accountRequest, setupAccounts } from './accounts.mjs'
-import { ExpiredIdentity, requireIdentity, deviceSecret, isDevice } from './identity.mjs'
+import { ExpiredIdentity, requireIdentity, deviceSecret, isDevice, roomOwner } from './identity.mjs'
 import { passportFields } from '../shared/passport.mjs'
 import { roomHttp } from '../shared/routes.mjs'
 import { setupLiving } from './living.mjs'
@@ -44,10 +46,11 @@ export function setupRoom(store) {
   setupLiving(store)
   setupHarbor(store)
   setupAccounts(store)
+  setupCare(store)
 }
 
 /**
- * @param {{ mail?: ReturnType<typeof import('./account-mail.mjs').accountMail>, remoteOwner?: (space:string, token:string, secret:string)=>Promise<string|null> }} [options]
+ * @param {{ mail?: ReturnType<typeof import('./account-mail.mjs').accountMail>, operator?: (token:string, secret:string)=>Promise<boolean>, remoteOwner?: (space:string, token:string, secret:string, remember?:boolean)=>Promise<string|null> }} [options]
  */
 export function roomHandler(connect, transaction, readHarborWork, options = {}) {
   const { mail, remoteOwner } = options
@@ -105,14 +108,28 @@ export function roomHandler(connect, transaction, readHarborWork, options = {}) 
       const db = connect()
       if (path === '/account-api') {
         check(space === 'town' && !url.search, '账号请使用公共入口。')
-        const value = await accountRequest({ db, transaction, mail, req, res, token, action })
+        const value = await accountRequest({ db, transaction, mail, req, res, token, action, distributed: !!remoteOwner })
         return res.end(JSON.stringify(value))
       }
       const secret = isDevice(token) ? deviceSecret(req) : ''
       const remote = space !== 'town' && remoteOwner
-      const ownerOverride = remote ? await remote(space, token, secret) : null
+      const ownerOverride = remote ? await remote(space, token, secret, !!action || isDevice(token)) : null
       if (remote && !ownerOverride) throw new ExpiredIdentity()
       const root = remote ? null : requireIdentity(db, token, secret)
+      if (!remote && (action || isDevice(token))) rememberRoom(db, root, space)
+      const me = ownerOverride ?? roomOwner(space, root)
+      if (remote && db.prepare('SELECT 1 FROM retired_visitors WHERE person=?').get(me))
+        throw new ExpiredIdentity()
+      if (path === '/care-api' && action?.action === 'export') {
+        check(isDevice(token), '请先登录。', 401)
+        return res.end(JSON.stringify(exportRoom(db, me, action.cursor)))
+      }
+      if (path === '/care-api') {
+        const operator = isDevice(token) && (remote
+          ? !!(await options.operator?.(token,secret)) : !!mail?.isOperator(db, roomOwner('town', root)))
+        const value = transaction(db, !!action, () => careRequest({db, req, msg: action, me, space, operator}))
+        return res.end(JSON.stringify(value))
+      }
       if (
         path === '/harbor-api' &&
         isDevice(token) &&

@@ -1,3 +1,4 @@
+import { markShared } from '../residentCare'
 import { meetingTime, planGrace } from '../boardPlans'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import type { Lang } from '../../../shared/street'
@@ -359,6 +360,7 @@ export function TrailReader({
     const link = trailLink(item.to, item.id)
     try {
       await navigator.clipboard.writeText(link)
+      markShared()
       notify('作品链接已复制')
     } catch {
       show(link)

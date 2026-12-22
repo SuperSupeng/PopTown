@@ -34,6 +34,13 @@ jobs:
           npm install --prefix "$POPTOWN_BROWSER_DIR" --no-audit --no-fund --ignore-scripts --no-save playwright-core@1.65.1
           node checks/resident-browser.mjs
       - run: pnpm release:source
+      - name: Verify source archive independently of the working tree
+        run: |
+          unzip -q release/PopTown-*-source-*.zip -d "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source/PopTown"
+          pnpm check:public
+          pnpm install --frozen-lockfile --offline
+          pnpm typecheck
       - run: sh scripts/check-local-cloudflare.sh
       - name: Check archive integrity
         run: |
@@ -48,8 +55,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.22.0
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y webp
+      - run: pnpm build
+      - run: node checks/capacity.mjs
+
   publish:
-    needs: [dependencies, verify]
+    needs: [dependencies, verify, capacity]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release PopTown v')
     runs-on: ubuntu-latest
     permissions:
@@ -86,3 +109,40 @@ jobs:
           cd ..
           gh release create "$tag" --target "$GITHUB_SHA" --title "PopTown $tag" --notes-file CHANGELOG.md \
             release/PopTown-"$tag"-source-*.zip{,.sha256} release/PopTown-"$tag"-node-*.tar.gz{,.sha256}
+
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.POPTOWN_DEPLOY == 'enabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: poptown-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.22.0
+      - run: sudo apt-get update && sudo apt-get install -y webp
+      - run: pnpm install --frozen-lockfile && pnpm assets:vision && pnpm build:pages
+      - name: Check the release is still current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$(node -p "require('./package.json').version")" --jq .sha)" = "$GITHUB_SHA"
+      - name: Deploy backward-compatible Worker then Pages
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
+          pnpm exec wrangler deploy --config worker/wrangler.jsonc --keep-vars
+          node scripts/probe.mjs https://poptown.darren-su.com --release --mail
+          (cd cloudflare/pages && ../../node_modules/.bin/wrangler pages deploy build --project-name poptown --branch main)
+      - run: node scripts/probe.mjs https://poptown.darren-su.com --release --mail

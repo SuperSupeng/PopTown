@@ -11,6 +11,8 @@ import {
 } from '../game/account'
 import { canKeepIdentity, previousTraveler, signOutHere, switchTraveler } from '../game/traveler'
 import '../game/harbor/harbor.css'
+import TownCare from './TownCare'
+import AccountSettings from './AccountSettings'
 import './account.css'
 
 export default function AccountPanel({
@@ -180,6 +182,7 @@ export default function AccountPanel({
               )}
             </div>
           ))}
+          <AccountSettings user={user} lang={lang} update={setUser} />
           {previous && (
             <button type="button" className="hb-button" disabled={busy} onClick={() => setConfirm('guest')}>
               {t('退出并回到本机游客', 'Return to the local guest')}
@@ -324,6 +327,7 @@ export default function AccountPanel({
       ) : (
         !error && <small role="status">{t('正在读取账号…', 'Loading account…')}</small>
       )}
+      {!expired && !challenge && <TownCare lang={lang} />}
       {error && <p role="alert">{error}</p>}
       {error && !user && !options && (
         <button

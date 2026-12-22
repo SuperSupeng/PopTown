@@ -1,3 +1,4 @@
+import { markShared } from '../residentCare'
 import { useEffect, useRef, useState } from 'react'
 import type { Lang } from '../../../shared/street'
 import { space } from '../bayIdentity'
@@ -194,6 +195,7 @@ export default function Harbor({
     const link = location.origin + boatLink(lang, id)
     try {
       await navigator.clipboard.writeText(link)
+      markShared()
       tell(t('已复制漂流链接，未附房间号。', 'Drift link copied without a room ID.'))
     } catch {
       tell(link)

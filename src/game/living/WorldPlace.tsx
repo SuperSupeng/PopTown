@@ -1,3 +1,4 @@
+import { markShared } from '../residentCare'
 import { isDiscoverable } from '../../../shared/places.mjs'
 import { useState, useEffect, useRef } from 'react'
 import type { Lang } from '../../../shared/street'
@@ -31,6 +32,7 @@ export function Copy({ url, children }: { url: string; children: string }) {
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(url)
+      markShared()
             set('✓')
             setTimeout(() => set(''), 2000)
           } catch {

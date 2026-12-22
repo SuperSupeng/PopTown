@@ -1,0 +1,27 @@
+name: PopTown availability
+on:
+  schedule:
+    - cron: '14,44 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: poptown-monitor
+  cancel-in-progress: true
+jobs:
+  probe:
+    if: github.repository == 'SuperSupeng/PopTown' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.22.0
+      - run: pnpm install --prod --ignore-scripts --frozen-lockfile
+      - run: node scripts/probe.mjs https://poptown.darren-su.com --mail
+      - if: failure()
+        run: echo "::error::PopTown availability check failed. Review the failed step before rolling back."

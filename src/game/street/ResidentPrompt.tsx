@@ -113,18 +113,18 @@ export default function ResidentPrompt({
             <button
               onClick={() => {
                 close()
-                onOpen('profile')
-              }}
-            >
-              {l('取个昵称', 'Pick a name')}
-            </button>
-            <button
-              onClick={() => {
-                close()
                 onMake()
               }}
             >
               {l('去捏杯子', 'Make a cup')}
+            </button>
+            <button
+              onClick={() => {
+                close()
+                onOpen('profile')
+              }}
+            >
+              {l('取个昵称', 'Pick a name')}
             </button>
             <button
               onClick={() => {

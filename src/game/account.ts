@@ -3,7 +3,7 @@ import { existingTraveler, traveler, switchTraveler, canKeepIdentity, localTagKe
 import { portrait, loadProfile, profileKey, type Portrait } from './profile'
 
 export type Device = { id: string; current: boolean; label: string; created: number; expires: number }
-export type Account = { hint: string; profile: Portrait; revision: number; devices: Device[] }
+export type Account = { rooms?: string[]; hint: string; profile: Portrait; revision: number; devices: Device[] }
 export type Options = { enabled: boolean; claimed: boolean }
 export type Proof = { intention: 'login' | 'register'; grant: string; localTag: string }
 export class AccountError extends Error {

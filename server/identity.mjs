@@ -104,6 +104,7 @@ export function accountView(db, owner, id) {
     .all(owner, Date.now())
   return {
     hint,
+    rooms: db.prepare('SELECT space FROM resident_rooms WHERE owner=? ORDER BY space').all(owner).map(r => r.space),
     profile: JSON.parse(profile),
     revision,
     devices: devices.map((d) => ({ ...d, current: d.id === id })),

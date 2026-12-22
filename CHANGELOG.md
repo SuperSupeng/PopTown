@@ -2,6 +2,14 @@
 
 The first public series is 0.1.x. Patch releases preserve room data and deployed interfaces. Minor releases may change early interfaces and must document any required migration. Version 1.0 will mark a stable compatibility commitment.
 
+## v0.2.0
+
+Residents can change a verified email, export personal records and close an account. The passport now explains storage, privacy and device boundaries. Moderators can handle reports and appeals per room. Playtest measurement requires consent. The release checks include a fresh source installation and an isolated capacity test. Production deployment is opt-in.
+
+账号支持换绑邮箱、导出个人数据和注销。镇民护照新增隐私说明、举报、申诉与自愿体验测试。发布检查增加源码包独立安装和千连接测试。升级前请保存恢复点，保留原身份密钥。新表自动创建。请保持支持账号注销和设备撤销的新后端运行。
+
+See the Cloudflare guide in the source archive for operator configuration.
+
 ## v0.1.2
 
 Fixed sign-in email delivery on Cloudflare Workers. The mailer rejects redirects without forwarding credentials or verification codes. A regression test runs the adapter against an isolated provider in the pinned Workers runtime. No schema or frontend changes are required.

@@ -25,6 +25,7 @@ export const publicGuides = [
 export const projectFiles = [
   ...publicGuides,
   '.github/workflows/check.yml',
+  '.github/workflows/monitor.yml',
   '.dockerignore',
   '.gitignore',
   'LICENSE',
