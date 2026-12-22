@@ -1,0 +1,26 @@
+:where(.trail-music, .valley-song, .trail-art, .trail-auction, .trail-cinder) :is(button, select) {
+  color: #4d2a36;
+  background: #fff5d9;
+  border: 2px solid #583341;
+  border-radius: 7px;
+  min-height: 34px;
+  padding: 5px 9px;
+  font: 650 14px/1.35 var(--font-sans, sans-serif);
+  box-shadow: 0 2px #583341;
+  cursor: pointer;
+  max-width: 100%;
+  touch-action: manipulation;
+}
+:where(.trail-music, .valley-song, .trail-art, .trail-auction, .trail-cinder) button[aria-pressed='true'] {
+  background: #ffcc7a;
+}
+:where(.trail-music, .valley-song, .trail-art, .trail-auction, .trail-cinder) button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+:where(.trail-music, .valley-song, .trail-art, .trail-auction, .trail-cinder) button:hover:enabled {
+  filter: brightness(1.06);
+}
+:where(.trail-music, .valley-song, .trail-art, .trail-auction, .trail-cinder) button:active:enabled {
+  transform: translateY(1px);
+}

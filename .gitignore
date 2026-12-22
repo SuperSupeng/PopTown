@@ -1,0 +1,45 @@
+node_modules/
+dist/
+.wrangler/
+.env
+.env.*
+*.tsbuildinfo
+.DS_Store
+
+.art-sources/
+release/
+*.sqlite
+*.sqlite-*
+
+# Include application code even when a machine-wide ignore list excludes lib/.
+!/src/lib/
+!/src/lib/**/*.ts
+
+# Local Cloudflare output and overrides
+/cloudflare/pages/build/
+.dev.vars
+.dev.vars.*
+.wrangler-logs/
+
+# Local working notes, private releases and credentials
+.private/
+*.key
+*.pem
+*.p12
+*.pfx
+*.db
+*.db-*
+*.log
+
+# Local tool settings and transient builds
+.agents/
+.codex/
+.scene-*.packing
+
+# Optional camera runtime, prepared locally with checksum verification
+/.vision-*/
+/public/cup/hands/vendor/vision_bundle.mjs
+/public/cup/hands/vendor/vision_wasm_internal.js
+/public/cup/hands/vendor/vision_wasm_internal.wasm
+/public/cup/hands/vendor/hand_landmarker.task
+/public/cup/hands/vendor/pose_landmarker_lite.task

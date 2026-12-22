@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>蓝翼号 · 纸板体感手柄 | PopTown 海湾工坊</title>
+<style>
+:root{--ink:#292c41;--sky:#8ce0e0;--paper:#fffbeb;--sea:#196772;--gold:#ffc862;--sand:#e8d5ac;--card:3px solid var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);background:#faf1da;line-height:1.75}
+*{box-sizing:border-box}
+body{margin:0;background-image:radial-gradient(#d4bf902f 1.25px,transparent 1.35px);background-size:12px 12px}
+a{color:var(--sea);text-underline-offset:4px}
+button,a.cta{border:2px solid var(--ink);font:inherit;font-weight:800;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:7px;background:var(--paper);color:var(--ink);text-decoration:none;padding:6px 15px;box-shadow:0 3px 0 var(--ink)}
+button:active,a.cta:active{box-shadow:none;transform:translateY(3px)}
+button:hover,a.cta:hover,button[aria-pressed=true],.primary{background:var(--gold)}
+a:focus-visible,button:focus-visible{outline:4px solid #b63b62;outline-offset:4px}
+.screen{max-width:1120px;padding:0 28px 35px;margin:auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:21px 0;font-size:14px;font-weight:bold}
+.brand{display:flex;gap:9px;align-items:center}
+.brand span{letter-spacing:.08em}
+code,.number{font:800 13px ui-monospace,Menlo,monospace;letter-spacing:.08em}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(44px,5vw,65px);line-height:1.2;letter-spacing:.08em;margin:10px 0 13px}
+h2{font-size:24px;line-height:1.35;margin:0 0 16px}
+h3{font-size:17px;line-height:1.45;margin:12px 0 5px}
+.hero,.card,.note{border:var(--card);border-radius:15px;box-shadow:0 5px 0 var(--ink);background:var(--paper)}
+.hero{display:grid;grid-template-columns:44% 56%;overflow:hidden}
+.intro{padding:clamp(23px,3vw,40px)}
+.number{color:var(--sea)}
+.intro p{max-width:26em}
+.actions{display:flex;gap:13px;align-items:center;flex-wrap:wrap;margin:20px 0 17px}
+.small,footer{font-size:13px;color:#564c47}
+.sky{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;background:var(--sky);border-left:var(--card);isolation:isolate;overflow:hidden;padding:16px 12px}
+.ocean{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.guide{position:relative;font-weight:bold;letter-spacing:.12em;font-size:13px;color:#18455b}
+.plane{position:relative;width:92%;max-width:500px;margin:19px auto 11px;transform:rotate(var(--tilt,0deg));transition:transform .28s ease-out;filter:drop-shadow(0 5px 0 #1345654d)}
+.deck{position:relative;aspect-ratio:190/69;overflow:hidden}
+.plane:before{content:"";position:absolute;width:1.7%;height:25%;left:49.15%;top:-9%;background:var(--ink)}
+.deck img{position:absolute;width:110.526316%;left:-5.263158%;top:-67.391304%;height:auto}
+.deck svg{position:absolute;inset:0;width:100%;height:100%}
+.tilt{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;z-index:2}
+.tilt button{padding:4px 14px;font-size:14px}
+figcaption{margin-top:13px;text-align:center;color:white;font-weight:bold;font-size:14px;background:#153853bf;padding:3px 12px;border-radius:7px}
+section{margin-top:28px}
+.card{padding:24px 28px}
+.kit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:22px}
+.kit article>svg{display:block;background:#f7ebcb;width:100%;border-radius:9px;max-height:132px}
+article p,.note p,.connect{font-size:15px}
+section h2 span{display:inline-block;font-size:16px;color:var(--paper);background:var(--sea);padding:3px 9px;margin-right:10px;border-radius:5px;vertical-align:3px}
+.safety{border-top:2px dashed var(--sand);padding-top:13px;margin-top:20px}
+.connect{display:grid;grid-template-columns:1.15fr 1fr;gap:25px}
+.connect .card,.connect .note{min-width:0}
+.note{padding:24px 26px;background:#e2f2dd}
+#game{background:var(--sea);color:white;margin-top:18px}
+#game:hover{background:#175461}
+.controls{display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:8px 18px;margin:16px 0 0;padding-top:14px;border-top:2px dashed #a5c8aa}
+.controls strong{font-size:14px;color:var(--sea)}
+.controls kbd{display:inline-block;font:bold 14px system-ui;text-align:center;padding:1px 6px;border:2px solid var(--ink);background:var(--paper);box-shadow:0 2px 0 var(--ink);border-radius:4px}
+details{margin-top:15px}
+summary{cursor:pointer;font-weight:700}
+details p{padding-top:8px}
+footer{margin-top:28px}
+.print{display:none}
+@media(max-width:880px){
+.screen{max-width:680px;padding:0 17px 28px}
+.hero,.connect{grid-template-columns:1fr}
+.intro p{max-width:none}
+.sky{border-left:0;border-top:var(--card)}
+.kit{grid-template-columns:1fr;gap:16px}
+.kit article{display:grid;grid-template-columns:33% 1fr;gap:14px;align-items:center}
+h3{margin-top:0}
+}
+@media(max-width:540px){
+header{padding:15px 0;font-size:13px}
+header code{font-size:11px}
+.card,.note,.intro{padding:19px}
+h2{font-size:21px}
+.kit article{display:block}
+.kit article>svg{margin-bottom:12px}
+.tilt button,button,a.cta{padding:5px 11px;font-size:14px}
+.actions{gap:11px}
+figcaption{font-size:13px}
+.slash{display:none}
+}
+@media(prefers-reduced-motion:reduce){.plane{transition:none}}
+@page{size:A4 portrait;margin:0}
+@media print{
+html,body{width:210mm;height:297mm;padding:0;margin:0;background:white}
+.screen{display:none!important}
+.print{display:block;position:absolute;inset:0;width:210mm;height:297mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<main class="screen">
+<header>
+<div class="brand"><svg width="34" height="30" viewBox="0 0 14 12" aria-hidden="true" shape-rendering="crispEdges">
+<path fill="#292c41" d="M4 0H8V1H10V3H12V4H14V6H12V8H10V10H8V12H6V10H4V9H2V8H0V4H2V2H4Z"/>
+<path fill="#22759c" d="M5 1H7V2H9V3H6V6H8V9H5V8H3V7H1V5H3V3H5Z"/>
+<path fill="#7de4e4" d="M2 5H4V4H5V6H3V7H2ZM5 2H8V3H5Z"/>
+<path fill="#fff7d5" d="M7 3H9V4H10V5H11V7H9V9H7V8H6V5H7Z"/>
+<path fill="#352940" d="M8 4H9V5H8Z"/><path fill="#ef8350" d="M11 4H13V5H11ZM7 7H10V8H7Z"/>
+</svg><span>PopTown</span> 海湾工坊</div>
+<code>KIT 01 <span class="slash">/</span> micro:bit V2</code>
+</header>
+
+<div class="hero">
+<div class="intro">
+<div class="number">HARBOR AIR MAIL　✦　01</div>
+<h1>蓝翼号</h1>
+<p>清晨，邮局收到一封寄给海风的信。蓝翅鸟认得路线，却一直等不到风。剪一双纸翼，轻轻转动手腕，借它一阵风吧。</p>
+<div class="actions"><button class="primary" id="print" type="button">打印原寸纸样</button><a class="cta" href="wing.svg" download="wing.svg">下载 SVG</a></div>
+<p class="small">选 A4 纵向、100% 原尺寸、无边距，关闭页眉页脚和自动缩放。打印后先量右上角的 50 mm 标尺，有偏差就调整比例再印。</p>
+</div>
+<figure class="sky">
+<svg class="ocean" viewBox="0 0 300 200" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">
+<path fill="#b8efe0" d="M0 65H300V200H0Z"/><path fill="#fff1be" d="M0 111H300V200H0Z"/>
+<path fill="#ffdc7a" d="M251 8H273V14H279V20H285V42H279V48H273V54H251V48H245V42H239V20H245V14H251Z"/>
+<path fill="#fffbed" d="M0 36H13V30H28V23H52V30H62V37H79V43H0ZM218 37H230V32H248V37H254V41H265V46H218ZM76 12H88V7H103V12H109V16H76Z"/>
+<path fill="#8bc6ae" d="M0 78H16V90H27V102H44V111H60V124H102V131H198V116H211V105H221V92H241V100H260V90H280V80H300V164H0Z"/>
+<path fill="#397b85" d="M0 103H14V114H27V122H58V130H80V137H215V128H243V119H260V112H274V102H286V93H300V152H0Z"/>
+<path fill="#449bb1" d="M0 138H300V200H0Z"/><path fill="#285e85" d="M0 167H300V200H0Z"/>
+<path fill="#92d9ce" d="M0 139H300V142H0ZM8 150H31V153H8ZM33 157H48V159H33ZM271 150H290V152H271ZM230 162H263V165H230ZM18 176H64V178H18ZM221 184H290V187H221Z"/>
+</svg>
+<div class="guide">↑ USB 线向前，远离身体</div>
+<div class="plane">
+<div class="deck">
+<img src="wing.svg" alt="">
+<svg viewBox="10 1.5 190 69" role="img" aria-label="组装俯视图。LED 和按钮朝天，双手分别握住两翼。">
+<defs>
+<pattern id="dots" width="3.6" height="3.6" x="16.8" y="10" patternUnits="userSpaceOnUse"><rect x=".7" y=".7" width="2.2" height="2.2" fill="#8c5a62"/></pattern>
+<g id="key"><rect width="7" height="7" rx=".7" fill="#a8aab0"/><circle cx="3.5" cy="3.5" r="2.5" fill="#1b202a" stroke="#585565" stroke-width=".6"/></g>
+<g id="pin"><rect width="5.8" height="7" rx="1" fill="#edbf6b"/><circle cx="2.9" cy="3.4" r="1.9" fill="#ffdf92" stroke="#59464a" stroke-width=".5"/></g>
+</defs>
+<g transform="translate(79.2 11)">
+<path fill="#272c3b" d="M21 -12H30.6V-3H21Z"/><rect x="22" y="-4" width="7.6" height="5" fill="#bebfc7"/>
+<rect width="51.6" height="42" rx="3.2" fill="#24283a"/>
+<rect x="25" y="1" width="1.6" height=".8" fill="#b3ada9"/>
+<path d="M22.5 5.5L25.8 3 29.1 5.5 25.8 8Z" fill="#dbab65"/>
+<path fill="#55c7cf" d="M1 10H11V13H1ZM40.6 10H50.6V13H40.6ZM1 23H11V26H1ZM40.6 23H50.6V26H40.6Z"/>
+<use href="#key" x="3" y="15"/><use href="#key" x="41.6" y="15"/>
+<g font-size="4" font-weight="bold" text-anchor="middle" fill="#f6f2c9"><text x="6.5" y="8">A</text><text x="45" y="8">B</text></g>
+<rect x="16.8" y="10" width="18" height="18" fill="url(#dots)"/>
+<rect id="led" x="24.7" y="17.9" width="2.2" height="2.2" fill="#ff8979" stroke="#f03d3d" stroke-width=".6"/>
+<path d="M2 38.8H49" stroke="#e4ae64" stroke-width="6.4" stroke-dasharray=".6 .7"/>
+<use href="#pin" x="1" y="35"/><use href="#pin" x="12" y="35"/><use href="#pin" x="22.9" y="35"/><use href="#pin" x="33.8" y="35"/><use href="#pin" x="44.8" y="35"/>
+<path fill="#fff6cd" fill-opacity=".9" stroke="#b78051" stroke-width=".35" d="M-6 1H1.8V5H-6ZM49.8 1H57.6V5H49.8ZM-6 29H1.8V33H-6ZM49.8 29H57.6V33H49.8Z"/>
+</g>
+</svg>
+</div>
+</div>
+<div class="tilt" role="group" aria-label="模拟倾斜手柄">
+<button type="button" aria-pressed="false" data-side="-1">压左翼</button>
+<button type="button" aria-pressed="true" data-side="0">平放</button>
+<button type="button" aria-pressed="false" data-side="1">压右翼</button>
+</div>
+<figcaption aria-live="polite">点左右试握，看看信使会怎么动</figcaption>
+</figure>
+</div>
+
+<section class="card">
+<h2><span>01</span>把纸翼装起来</h2>
+<p>准备一块无外壳的 BBC micro:bit V2、一根完好的 Micro USB 数据线、A4 打印纸、约 2 mm 厚的硬纸板、直尺、剪刀、胶棒和纸胶带。</p>
+<div class="kit">
+<article>
+<svg viewBox="0 0 220 100" aria-hidden="true">
+<g stroke="#292c41" stroke-width="2" stroke-linejoin="round">
+<path fill="#bd8054" d="M26 35H193V83H26Z"/><path fill="#ebbc81" d="M26 30H193V78H26Z"/>
+<path fill="#fffdf3" d="M38 15H181V71H38Z"/>
+<path fill="#70c4c8" d="M46 27 52 21H79L90 25H130L141 21H167L173 27V51L168 56H144L131 60H120L116 65H104L100 60H89L76 56H51L46 51Z"/>
+<path fill="#ffe0a5" stroke-dasharray="3 2" d="M91 28H129V55H91Z"/>
+<path d="M18 83 56 54M29 90 56 54" stroke-width="3"/><circle cx="14" cy="84" r="6" fill="#f4975f"/><circle cx="26" cy="92" r="6" fill="#f4975f"/>
+</g></svg>
+<div><h3>剪外圈，留中间</h3><p>把上层翼面贴在纸板上，干透后沿黑色外轮廓剪下，修圆尖角。纸板太软就用下半张再做一层，图案朝外、前缘对齐粘好。</p></div>
+</article>
+<article>
+<svg viewBox="0 0 220 100" aria-hidden="true">
+<rect x="37" y="9" width="146" height="81" fill="#fed989" stroke="#292c41" stroke-width="2" rx="6"/>
+<rect x="66" y="14" width="88" height="72" rx="3" stroke-dasharray="4 2" stroke-width="1.8" stroke="#9c5c41" fill="#fff6ce"/>
+<rect x="69" y="18" width="82" height="65" fill="#292c41" rx="6"/>
+<path d="M105 18V8H115V18" fill="#928d96" stroke="#292c41" stroke-width="2"/>
+<path d="M28 20V79M22 26 28 20 34 26M22 73 28 79 34 73" stroke="#196772" stroke-width="2" fill="none"/>
+<text x="110" y="59" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff6df">A　　　 B</text>
+<path d="M95 36H125M95 42H125M95 48H125M95 54H125M95 60H125" stroke="#eb7975" stroke-width="4" stroke-dasharray="4 2"/>
+<path d="M72 77H148" stroke="#ffc862" stroke-width="10" stroke-dasharray="8 8"/>
+</svg>
+<div><h3>断电对齐，插口朝前</h3><p>板子 <a href="https://tech.microbit.org/hardware/2-2-revision/">51.60 × 42.00 mm</a>，虚线框留到 55 × 46 mm。LED 朝上，金色触点靠近你。虚线不剪，前方留出插头空间。</p></div>
+</article>
+<article>
+<svg viewBox="0 0 220 100" aria-hidden="true">
+<g stroke="#292c41" stroke-width="2" stroke-linejoin="round">
+<rect x="20" y="71" width="180" height="10" fill="#d09960"/>
+<path d="M51 70V53H61V70M160 70V53H170V70" fill="#fffdf3"/>
+<path d="M80 52V63H97V52M126 52V61H139V52" fill="#8b909c"/>
+<path d="M47 44H174V53H47Z" fill="#3976a0"/>
+<path d="M76 44V35H88V44M133 44V35H145V44" fill="#292c41"/>
+<path d="M26 70H41L48 44H55V39H44L37 65H26ZM195 70H180L173 44H166V39H177L184 65H195Z" fill="#fffbed"/>
+</g>
+<path d="M39 17V30L35 25H43L39 30M182 17V30L178 25H186L182 30" stroke="#b45a34" stroke-width="2" fill="#b45a34"/>
+<text x="110" y="26" text-anchor="middle" fill="#196772" font-size="12" font-weight="bold">侧视 · 元件悬空</text>
+</svg>
+<div><h3>轻拢板角，再试握</h3><p>折出约 7 mm 高的纸垫托住板边，背面元件要悬空。在四处金棕色标记旁用纸胶带固定小纸角，轻扣板边。别粘电路、压住按键、挡住触点或插口。</p></div>
+</article>
+</div>
+<p class="small safety">先断电试握，确认板子不会滑脱。儿童请让成人协助裁剪和接线。保持手和纸板干燥，装拆时只拿板边。双手握住纸翼，不绑在身上，不用裸露导线。松动就拔线再调。<a href="https://microbit.org/get-started/user-guide/safety/">查看官方安全说明</a></p>
+</section>
+
+<section class="connect">
+<div class="card">
+<h2><span>02</span>给信使装上方向感</h2>
+<p>先备份板上的旧程序。把 USB 数据线插到电脑上，将下载的 <b>poptown.hex</b> 复制到 <b>MICROBIT</b> 盘。等背面黄灯停止闪烁，再轻转手柄，正面的小红点应当左右移动。</p>
+<div class="actions"><a class="cta primary" href="poptown.hex" download>下载手柄程序 .hex</a><a class="cta" href="poptown.py" download>Python 源码</a></div>
+<details><summary>想自己改程序？</summary><p>下载 .py 文件，在 <a href="https://python.microbit.org/v/3">官方 Python 编辑器</a> 中打开，点 “Send to micro:bit” 写入。完成后断开编辑器与板子的连接。两种写入方式任选一种就好。<a href="https://microbit.org/get-started/user-guide/transfer-code-to-the-microbit/">官方写入指南</a></p></details>
+<details><summary>找不到手柄？</summary><p>先确认线缆能传数据。关闭可能占用串口的编辑器或串口监视器。请通过 HTTPS 或 localhost 进入小镇，使用电脑上的 Chrome 或 Edge。程序通过 USB 串口传输，波特率为 115200。</p></details>
+</div>
+
+<div class="note">
+<h2><span>03</span>试飞海湾第一班</h2>
+<p>让 USB 线朝前并留出松弛。在游戏中点「连接我的手柄」，选择对应串口并授权。按顺序<b>平放、压左翼、压右翼</b>，每个姿势停稳半秒完成校准。</p>
+<div class="controls">
+<strong>左翼向下</strong><span>飞鸟下降，青蛙蓄力</span>
+<strong>右翼向下</strong><span>飞鸟上升，青蛙起跳</span>
+<strong><kbd>A</kbd></strong><span>暂停或恢复，通关后重玩</span>
+<strong><kbd>B</kbd></strong><span>切换飞鸟和青蛙</span>
+<strong><kbd>A</kbd> + <kbd>B</kbd></strong><span>同时按下，重新校准</span>
+</div>
+<a id="game" class="cta" href="/town?lang=zh&amp;trail=gym&amp;play=1&amp;maker=1">去小镇试飞 →</a>
+</div>
+</section>
+<footer><b>PopTown　/　海湾邮局 · 飞行组</b><a href="wing.svg">单独查看 A4 纸样 ↗</a></footer>
+</main>
+<img class="print" src="wing.svg" alt="蓝翼号 A4 原寸纸样">
+<script>
+const plane = document.querySelector('.plane')
+const led = document.querySelector('#led')
+const buttons = document.querySelectorAll('[data-side]')
+const messages = ['左翼朝下 · 蓝翅鸟下降，青蛙蓄力', '保持水平 · 红点在中间', '右翼朝下 · 蓝翅鸟上升，青蛙起跳']
+buttons.forEach(button => button.addEventListener('click', () => {
+  const side = Number(button.dataset.side)
+  buttons.forEach(other => other.setAttribute('aria-pressed', String(button === other)))
+  plane.style.setProperty('--tilt', side * 8 + 'deg')
+  led.setAttribute('x', String(24.7 + side * 7.2))
+  document.querySelector('figcaption').textContent = messages[side + 1]
+}))
+document.getElementById('print').addEventListener('click', () => window.print())
+const game = document.getElementById('game')
+const rooms = new URLSearchParams(location.search).getAll('space')
+const space = rooms[0] ?? 'town'
+if (location.protocol === 'file:' || rooms.length > 1 || !/^[a-zA-Z0-9_-]{1,48}$/.test(space)) {
+  const offline = document.createElement('p')
+  offline.className = 'small safety'
+  offline.textContent = location.protocol === 'file:'
+    ? '这是离线图解。试玩时请在电脑浏览器里打开 PopTown 小镇，进入健身房的手柄模式。'
+    : '房间名无效。请从原来小镇的造物工坊进入试飞。'
+  game.replaceWith(offline)
+} else {
+  const destination = new URL(game.href)
+  destination.searchParams.set('space', space)
+  game.href = destination.href
+}
+</script>
+</body>
+</html>

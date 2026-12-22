@@ -1,0 +1,198 @@
+.motion-book {
+  --mb-ink: #482e38;
+  --mb-accent: #37667c;
+  --mb-edge: #214358;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  container-type: inline-size;
+  color: var(--mb-ink);
+  font: 500 14px/1.5 var(--font-display);
+}
+.motion-book.mb-music {
+  --mb-accent: #8e465c;
+  --mb-edge: #552b47;
+}
+.motion-book.mb-nature {
+  --mb-accent: #477b61;
+  --mb-edge: #294e44;
+}
+.motion-book .mb-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.motion-book button {
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  background: #fff5d8;
+  color: var(--mb-ink);
+  border: 2px solid #895335;
+  border-radius: 6px;
+  min-height: 34px;
+  box-shadow: 0 2px #774333;
+  min-width: 0;
+  cursor: pointer;
+}
+.motion-book button:hover {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+.motion-book button:focus-visible {
+  outline: 3px solid #c96c36;
+  outline-offset: 1px;
+}
+.motion-book button[aria-pressed='true'],
+.motion-book .mb-bind {
+  color: #fff6d2;
+  background: var(--mb-accent);
+  border-color: var(--mb-edge);
+  box-shadow: 0 2px var(--mb-edge);
+}
+.motion-book .mb-open {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+  border: 4px solid var(--mb-edge);
+  border-radius: 9px;
+  box-shadow: 0 4px #6b422f;
+  overflow: hidden;
+}
+.mb-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 13px;
+  color: #fff5c8;
+  background: var(--mb-accent);
+  box-shadow: inset 0 0 0 3px #ffdc8444;
+  padding: 16px;
+}
+.mb-cover > b {
+  font-size: 17px;
+  letter-spacing: 0.05em;
+  text-shadow: 1px 2px var(--mb-edge);
+}
+.motion-book .mb-ill {
+  width: 100%;
+  max-width: 212px;
+  border: 3px solid #ffdea5;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px var(--mb-edge),
+    0 4px var(--mb-edge);
+  background: var(--mb-edge);
+}
+.mb-pages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+.motion-book .mb-pages button {
+  color: #ffe5b7;
+  background: var(--mb-edge);
+  border-color: var(--mb-edge);
+  min-height: 33px;
+  box-shadow: none;
+  padding: 4px 1px;
+}
+.motion-book .mb-pages button[aria-current='page'] {
+  color: var(--mb-ink);
+  background: #ffd382;
+}
+.mb-leaf {
+  padding: 16px 16px 16px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(90deg, #b98959 0 3px, #f0c588 3px 6px, #f7dea4 6px 10px, #fff0c8 10px);
+}
+.mb-leaf > b {
+  font-size: 15px;
+}
+.motion-book small {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mb-leaf > small:first-child {
+  color: var(--mb-accent);
+  font-weight: 700;
+}
+.motion-book .mb-turn,
+.motion-book .mb-choices,
+.motion-book .mb-foot {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.motion-book .mb-choices button {
+  flex: 1 1 auto;
+}
+.motion-book button.mb-wrong {
+  color: #883d39;
+  border-color: #b25247;
+  background: #ffd1b2;
+  text-decoration: line-through;
+}
+.motion-book .mb-turn {
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px dashed #bf875a;
+}
+.motion-book .mb-turn button {
+  font-size: 12px;
+  padding: 3px 7px;
+  min-height: 30px;
+}
+.motion-book .mb-fact {
+  border-left: 4px solid var(--mb-accent);
+  padding: 8px 11px;
+  background: #fff8de;
+}
+.mb-fact strong {
+  color: var(--mb-accent);
+}
+.motion-book .mb-fact p {
+  margin: 4px 0 0;
+}
+.motion-book .mb-foot > small {
+  flex: 1 1 150px;
+}
+@container (max-width:480px) {
+  .motion-book .mb-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .motion-book .mb-tabs button {
+    padding: 5px 2px;
+    font-size: 12px;
+  }
+  .motion-book .mb-tabs small {
+    display: block;
+  }
+  .motion-book .mb-cover {
+    display: grid;
+    grid-template-columns: minmax(0, 37%) minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 9px 12px;
+  }
+  .motion-book .mb-cover > b {
+    font-size: 15px;
+  }
+  .motion-book .mb-ill {
+    grid-row: 1/3;
+    grid-column: 1;
+  }
+  .motion-book .mb-leaf {
+    padding: 13px;
+    gap: 9px;
+    background: linear-gradient(#ddad76 0 3px, #f5d79e 3px 6px, #fff0c8 6px);
+  }
+  .motion-book .mb-turn {
+    padding-top: 7px;
+  }
+}

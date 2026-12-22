@@ -1,0 +1,85 @@
+.field-music {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  container-type: inline-size;
+  color: #50303a;
+}
+.field-music-dial {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  background: #2e213d;
+  border: 3px solid #352037;
+  border-radius: 8px;
+  box-shadow: 0 3px #744335;
+}
+.field-music .fm-buttons {
+  display: grid;
+  grid-template-columns: 0.9fr 1fr 1fr;
+  gap: 6px;
+}
+.field-music .fm-buttons button {
+  background: #fff3ce;
+  border: 2px solid #764136;
+  box-shadow: 0 2px #764136;
+  border-radius: 6px;
+  padding: 6px 3px;
+  min-width: 0;
+  font: 700 13px/1.35 var(--font-display);
+  cursor: pointer;
+  color: #462337;
+}
+.field-music .fm-buttons button:first-child {
+  color: #fff1c8;
+  background: #644060;
+  border-color: #3f2b40;
+  box-shadow: 0 2px #3f2b40;
+}
+.field-music .fm-buttons span {
+  display: inline-block;
+  min-width: 20px;
+  padding: 2px;
+  border-radius: 4px;
+  background: #ffbd6b;
+  color: #462337;
+}
+.field-music .fm-buttons button:last-child span {
+  background: #71dac0;
+}
+.field-music .fm-buttons button[aria-pressed='true'] {
+  color: #fff3ce;
+  background: #36655d;
+  border-color: #244442;
+  box-shadow: 0 2px #244442;
+}
+.field-music .fm-buttons button:hover {
+  filter: brightness(0.95);
+}
+.field-music .fm-buttons button:focus-visible {
+  outline: 3px solid #238d88;
+  outline-offset: 2px;
+}
+.field-music small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+@container (max-width:350px) {
+  .field-music .fm-buttons {
+    grid-template-columns: 0.77fr 1fr 1fr;
+    gap: 4px;
+  }
+  .field-music .fm-buttons button {
+    font-size: 12px;
+    padding: 5px 1px;
+  }
+  .field-music .fm-buttons span {
+    min-width: 13px;
+    padding: 1px 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-music .fm-fox {
+    transform: none;
+  }
+}

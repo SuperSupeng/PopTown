@@ -1,0 +1,453 @@
+.west.town .west-hint,
+.west.town .west-mini:not([hidden]) {
+  bottom: max(78px, calc(env(safe-area-inset-bottom) + 65px));
+}
+.day-toolbar {
+  position: absolute;
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px));
+  left: max(18px, env(safe-area-inset-left));
+  right: max(18px, env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  pointer-events: none;
+  align-items: center;
+  gap: 10px;
+}
+.day-toolbar button,
+.day-toolbar nav {
+  color: #fff1cc;
+  font: 700 14px/1 var(--font-display);
+  min-height: 38px;
+  white-space: nowrap;
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 0 14px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.day-toolbar > button,
+.day-toolbar nav {
+  border: 2px solid #ffcb85;
+  background: linear-gradient(#634055 0 9%, #402732 9% 91%, #331d2a 91%);
+  box-shadow:
+    0 0 0 3px #2d1823,
+    0 4px 0 2px #281625c9,
+    0 7px 10px #29131b4d;
+  border-radius: 8px;
+  min-height: 42px;
+}
+.day-toolbar nav {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.day-toolbar nav button + button {
+  border-left: 2px solid #926248;
+}
+.day-toolbar button:hover,
+.day-toolbar button:focus-visible {
+  background: #854649;
+}
+.day-toolbar button[aria-current],
+.day-toolbar .day-letter {
+  color: #482635;
+  background: linear-gradient(#fff1b0 8%, #ffd178 9% 88%, #dd8849 89%);
+}
+.day-toolbar .day-letter {
+  justify-self: start;
+}
+.day-letter svg {
+  filter: drop-shadow(1px 1px #783e29) drop-shadow(-1px -1px #ab5430);
+}
+.day-toolbar .day-online {
+  justify-self: end;
+}
+.day-online i {
+  width: 9px;
+  height: 9px;
+  background: #d68c7a;
+  border-radius: 50%;
+}
+.day-online .live {
+  background: #86efa5;
+  box-shadow: 0 0 7px #69d37996;
+}
+.day-online b {
+  color: #ffd076;
+}
+.day-toolbar .day-toast {
+  position: absolute;
+  bottom: 58px;
+  left: 0;
+  background: #fff1ce;
+  border-color: #e4a05b;
+  color: #512f37;
+  min-height: 36px;
+}
+.day-toast.welcome {
+  animation: letter-appear 14s forwards;
+}
+@keyframes letter-appear {
+  0%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.day-pixel {
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: #71dbed;
+  clip-path: polygon(
+    0 36%,
+    19% 36%,
+    19% 18%,
+    56% 18%,
+    56% 36%,
+    80% 36%,
+    80% 18%,
+    100% 18%,
+    100% 44%,
+    85% 44%,
+    85% 60%,
+    49% 60%,
+    49% 44%,
+    22% 44%,
+    22% 60%,
+    0 60%,
+    0 75%,
+    100% 75%,
+    100% 92%,
+    0 92%
+  );
+}
+.zone-1 {
+  background: #eb9166;
+  clip-path: polygon(
+    0 33%,
+    20% 33%,
+    20% 17%,
+    35% 17%,
+    35% 0,
+    65% 0,
+    65% 17%,
+    80% 17%,
+    80% 33%,
+    100% 33%,
+    100% 50%,
+    90% 50%,
+    90% 100%,
+    60% 100%,
+    60% 67%,
+    40% 67%,
+    40% 100%,
+    10% 100%,
+    10% 50%,
+    0 50%
+  );
+}
+.zone-2 {
+  background: #7fc688;
+  clip-path: polygon(
+    35% 0,
+    65% 0,
+    65% 20%,
+    80% 20%,
+    80% 46%,
+    98% 46%,
+    98% 75%,
+    60% 75%,
+    60% 100%,
+    40% 100%,
+    40% 75%,
+    2% 75%,
+    2% 46%,
+    20% 46%,
+    20% 20%,
+    35% 20%
+  );
+}
+[aria-current] .day-pixel {
+  background: #673e42;
+}
+.day-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.65;
+  font: 500 15px/1.65 var(--font-sans);
+  color: #503444;
+  overflow-wrap: anywhere;
+}
+.day-body :is(p, hr) {
+  margin: 0;
+}
+.day-body hr {
+  border: 0;
+  border-top: 1px dashed #ba8660;
+}
+.day-body small {
+  font-size: 13px;
+  color: #775445;
+}
+.day-body button,
+.day-body input,
+.day-body select {
+  padding: 8px 12px;
+  color: #4d2a36;
+  background: #fff5d9;
+  border: 2px solid #583341;
+  border-radius: 8px;
+  min-height: 39px;
+  font: 650 14px/1.45 var(--font-sans);
+  cursor: pointer;
+  box-shadow: 0 2px #583341;
+  max-width: 100%;
+}
+.day-body :is(input, select) {
+  background: #fffef6;
+  box-shadow: none;
+  min-width: 0;
+  flex: 1;
+}
+.day-body input {
+  cursor: text;
+}
+.day-body label input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+.day-body button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.day-body button.primary,
+.day-body button[aria-pressed='true'],
+.day-body button:hover:enabled {
+  background: #ffcc7a;
+}
+.day-body button:active:enabled {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.day-paper,
+.day-feature,
+.day-page {
+  border-radius: 10px;
+  padding: 16px 18px;
+  background: #f7e9c9;
+  border: 1px solid #dbba89;
+}
+.day-paper p,
+.day-page p {
+  margin: 9px 0;
+}
+.day-page {
+  background: repeating-linear-gradient(#fff6df 0 31px, #ecddc1 31px 32px);
+  font:
+    500 17px/32px Georgia,
+    serif;
+}
+.day-feature {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  background: #ebf4da;
+}
+.day-feature progress {
+  accent-color: #4a9668;
+}
+.day-feature strong {
+  font: 700 46px/1.3 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.day-list {
+  display: grid;
+  gap: 6px;
+}
+.day-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: #fffaf0;
+  border: 1px solid #e3cdab;
+  box-shadow: none;
+}
+.day-list small {
+  margin-left: auto;
+  text-align: right;
+}
+.day-list b {
+  color: #a45131;
+}
+.day-row,
+.day-flex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.day-row {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.day-chat {
+  max-height: 135px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow-wrap: anywhere;
+}
+.day-chat button.day-mute {
+  margin-left: 8px;
+  font-size: 12px;
+  padding: 2px 6px;
+  min-height: 28px;
+}
+.day-breath {
+  height: 110px;
+  width: 110px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 42px;
+  color: #fff7d4;
+  background: #619b81;
+  box-shadow:
+    0 0 0 9px #89bc9b73,
+    0 0 0 18px #a3c99457;
+  margin: 22px;
+}
+.is-breathing {
+  animation: breathe 8s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.68);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+.day-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: min(100%, 338px);
+  margin: auto;
+}
+.day-cards button {
+  padding: 0;
+  background: #694058;
+  color: #ffce76;
+  font-size: 24px;
+  aspect-ratio: 1;
+}
+.day-cards button:disabled {
+  background: #ffdfa2;
+  opacity: 1;
+}
+@media (max-width: 750px) {
+  .day-toolbar {
+    left: 11px;
+    right: 11px;
+    gap: 8px;
+  }
+  .day-toolbar button {
+    font-size: 13px;
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .day-pixel {
+    display: none;
+  }
+}
+@media (max-width: 535px) {
+  .day-toolbar button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .day-online span,
+  .day-letter span {
+    display: none;
+  }
+  .day-letter small {
+    font-size: 12px;
+  }
+  .day-toolbar .day-toast {
+    max-width: calc(100vw - 162px);
+    white-space: normal;
+    text-align: left;
+    line-height: 1.4;
+  }
+  .day-body button,
+  .day-body select {
+    font-size: 13px;
+    padding: 7px;
+  }
+}
+@media (max-width: 370px) {
+  .day-letter small {
+    display: none;
+  }
+  .day-toolbar button {
+    padding: 0 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-breathing {
+    animation: none;
+  }
+}
+
+@media (max-width: 750px) {
+  .pt-app:has(.west-hint) .day-toast {
+    display: none;
+  }
+}
+.day-toolbar .day-letter:hover {
+  filter: brightness(1.1);
+}
+.day-toolbar .day-toast:hover {
+  background: #ffdda3;
+}
+.day-desks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.day-desks button {
+  display: grid;
+  justify-items: center;
+  padding: 8px 4px;
+  line-height: 1.4;
+}
+.day-desks svg {
+  height: 24px;
+  width: 28px;
+}
+.day-desks button[aria-pressed='true'] {
+  background: #cbe4b3;
+}
+.day-desks button:disabled {
+  opacity: 1;
+  background: #e7dbc2;
+}
+.day-desks b {
+  max-width: 90px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}

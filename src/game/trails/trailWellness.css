@@ -1,0 +1,103 @@
+.valley-song {
+  display: grid;
+  gap: 8px;
+  color: #4c3041;
+  font-size: 14px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.vs-window {
+  border: 3px solid #503246;
+  background: #39273a;
+  color: #fff4d1;
+}
+.vs-window svg {
+  width: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+.vs-window > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  gap: 10px;
+}
+.vs-window span {
+  font-size: 12px;
+  color: #ffdda0;
+}
+.valley-song small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.vs-strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+.vs-yoga .vs-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.valley-song .vs-strip button,
+.valley-song .vs-actions button {
+  padding: 4px 2px;
+  font-size: 13px;
+  min-width: 0;
+  min-height: 34px;
+  line-height: 1.25;
+}
+.valley-song .vs-strip button {
+  opacity: 1;
+  box-shadow: none;
+}
+.valley-song .vs-strip button.hit {
+  background: #94d397;
+}
+.valley-song .vs-strip button.miss {
+  background: #ef937c;
+}
+.valley-song .vs-strip button[aria-pressed='true'] {
+  background: #53405b;
+  color: white;
+  border-color: #f9b952;
+}
+.valley-song .vs-actions {
+  display: flex;
+  gap: 4px;
+}
+.valley-song .vs-actions button {
+  flex: 1 1 0;
+  min-height: 42px;
+  background: #f9d7a0;
+  font-weight: 700;
+}
+.valley-song .vs-tools button {
+  background: #ffe9bf;
+  font-weight: 400;
+  min-height: 34px;
+}
+.valley-song .vs-tools button:first-child {
+  flex: 1.4;
+  background: #9ad9b5;
+}
+.valley-song i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #674d4a;
+  transform: rotate(45deg);
+  vertical-align: middle;
+}
+.vs-actions i {
+  margin-right: 6px;
+}
+@container (max-width:335px) {
+  .valley-song .vs-actions button,
+  .valley-song .vs-strip button {
+    font-size: 12px;
+  }
+  .vs-actions i {
+    margin-right: 3px;
+  }
+}

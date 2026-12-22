@@ -1,0 +1,71 @@
+.pt-account {
+  overflow-wrap: anywhere;
+}
+.pt-account .hb-button.pt-next {
+  background: #ffcd7c;
+  color: #422337;
+  min-height: 44px;
+}
+.pt-account .hb-field {
+  min-height: 44px;
+  font-size: 16px;
+}
+.pt-account h4 {
+  margin: 8px 0 0;
+}
+.pt-account .pt-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px dashed #c0956b;
+  padding: 10px 0;
+}
+.pt-device small {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.pt-device button {
+  flex-shrink: 0;
+}
+.pt-account .pt-logout button {
+  margin: 8px 6px 0 0;
+}
+.pt-account [role='alert'] {
+  color: #932c31;
+}
+.pt-login-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: #45283a;
+  color: #4c2937;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  align-items: safe center;
+  padding: 16px;
+}
+.pt-login-gate > section {
+  width: min(100%, 420px);
+  min-width: 0;
+  border: 3px solid #271d32;
+  background: #ffedc8;
+  padding: 18px;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+.pt-login-gate h2 {
+  margin: 0 0 16px;
+}
+.pt-login-gate > section > button {
+  display: block;
+  margin-top: 16px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}

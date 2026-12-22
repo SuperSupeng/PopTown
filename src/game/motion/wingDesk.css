@@ -1,0 +1,208 @@
+.wing-kit {
+  --lake: #275950;
+  --ochre: #fab458;
+}
+.wk-make,
+.wk-panel,
+.wk-cal {
+  border: 2px solid #754137;
+  border-radius: 11px;
+  background: #fff8df;
+  overflow: hidden;
+}
+.wk-make {
+  padding: 14px;
+}
+.wk-make h2 {
+  font-size: 21px;
+  color: #fff8c6;
+  margin: 3px 0;
+}
+.wk-intro {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(174deg, #2e555a, #2c4553);
+  border-radius: 8px;
+  padding: 16px 18px;
+  color: #fff2ca;
+}
+.wk-intro small {
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #ffce77;
+}
+.wk-make p,
+.wk-panel p {
+  margin: 3px 0;
+}
+.wk-make ol {
+  padding-left: 26px;
+  display: grid;
+  gap: 12px;
+}
+.wk-make li::marker {
+  font-weight: bold;
+  color: #a1472c;
+}
+.wk-make a {
+  color: var(--lake);
+  font-weight: bold;
+  text-underline-offset: 3px;
+}
+.wk-make > .tr-row {
+  margin: 16px 0 10px;
+}
+.wk-make p[role='alert'] {
+  margin: 10px 0;
+  color: #a33a19;
+}
+.wk-cal {
+  display: grid;
+  gap: 11px;
+  justify-items: center;
+  padding: 8px 14px 18px;
+  text-align: center;
+  background: repeating-linear-gradient(0deg, #2d4e58 0 20px, #30535c 20px 21px);
+  color: #ffeac5;
+  border-color: #442839;
+}
+.wk-cal svg {
+  width: min(98%, 330px);
+  overflow: visible;
+  margin: 8px 0;
+}
+.wk-cal progress {
+  width: min(96%, 290px);
+  height: 11px;
+  accent-color: var(--ochre);
+}
+.wk-marks {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.wk-marks b,
+.wk-bar > span {
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: #295f55;
+  color: #fff6d7;
+  font-size: 13px;
+}
+.wk-marks b {
+  background: #1c3246;
+}
+.wk-marks b[data-lit='true'],
+.wk-bar .wk-demo {
+  background: #f9c869;
+  color: #4f2834;
+}
+.wk-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.wk-panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+.wk-meter {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-meter b {
+  display: inline-block;
+  min-width: 62px;
+}
+.wk-meter > span:last-child {
+  min-width: 72px;
+}
+.wk-gauge {
+  height: 10px;
+  position: relative;
+  background: linear-gradient(90deg, #4d9390 49%, #334450 49% 51%, #d5904e 51%);
+  flex: 1;
+  border-radius: 5px;
+}
+.wk-gauge i {
+  position: absolute;
+  display: block;
+  width: 13px;
+  height: 20px;
+  top: -5px;
+  transform: translateX(-50%);
+  background: #ffe68f;
+  border: 2px solid #613242;
+  border-radius: 4px;
+}
+.wk-sim {
+  justify-content: center;
+}
+.wk-panel summary {
+  cursor: pointer;
+  color: var(--lake);
+  font-weight: bold;
+  font-size: 13px;
+}
+.wing-kit .mg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.wing-kit .mg-controls strong {
+  font-size: 13px;
+}
+.wing-kit .mg-stamps b {
+  font-size: 12px;
+}
+.pt-modal-body:has(.wing-kit) .tr-banner {
+  display: none;
+}
+@media (max-width: 530px) {
+  .wk-intro {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    gap: 4px;
+    padding: 10px;
+  }
+  .wk-intro svg {
+    width: 155px;
+  }
+  .wk-make h2 {
+    font-size: 18px;
+  }
+  .wk-make {
+    padding: 9px;
+  }
+  .wk-bar {
+    gap: 7px;
+  }
+  .wk-meter {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .wk-bar b {
+    order: 3;
+    width: 100%;
+    text-align: center;
+  }
+}
+.wk-meter input {
+  flex: 1;
+  min-width: 32px;
+  accent-color: #2e7765;
+  touch-action: pan-y;
+}

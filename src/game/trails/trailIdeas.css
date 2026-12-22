@@ -1,0 +1,64 @@
+.idea-shop {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  color: #553334;
+}
+.idea-shop p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.idea-counter {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+  color: #fff1c1;
+  background: linear-gradient(120deg, #372b4e, #664254);
+  border: 3px solid #492a36;
+  box-shadow: inset 0 0 0 2px #c68557;
+  border-radius: 10px;
+}
+.idea-counter svg {
+  width: 74px;
+  flex-shrink: 0;
+}
+.idea-counter strong {
+  color: #ffd67c;
+  font-size: 18px;
+}
+.idea-shop label {
+  display: grid;
+  gap: 6px;
+  font-weight: bold;
+}
+.idea-shop textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.idea-ticket,
+.idea-parent,
+.idea-shop article {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff7e4;
+  border: 1px solid #d09d68;
+}
+.idea-ticket {
+  background: #ffe3a5;
+  border: 2px dashed #b67949;
+}
+.idea-ticket b {
+  color: #914632;
+  font-size: 16px;
+}
+.idea-parent {
+  border-left: 6px solid #386662;
+}
+.idea-shop article .tr-row {
+  margin-top: 8px;
+}
+.idea-shop [role='alert'] {
+  color: #ad3329;
+}

@@ -1,0 +1,196 @@
+.resident {
+  display: grid;
+  gap: 14px;
+  line-height: 1.5;
+  font-size: 14px;
+  min-width: 0;
+}
+.resident small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #735042;
+}
+.resident-switch,
+.pt-passport-tabs {
+  display: flex;
+  gap: 5px;
+}
+.resident-switch {
+  background: #eedcbc;
+  border-radius: 12px;
+  padding: 4px;
+  border: 1px solid #cdac84;
+}
+.resident-switch button {
+  border: 0;
+  flex: 1;
+  padding: 9px 4px;
+  border-radius: 9px;
+  background: transparent;
+  color: #644236;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.resident-switch button[aria-pressed='true'] {
+  background: #523144;
+  color: #ffefc5;
+  box-shadow: 0 2px #341f2c;
+}
+.resident-id {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 14px;
+}
+.resident-id img,
+.resident-owner img {
+  width: 100%;
+  image-rendering: pixelated;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px #503040;
+}
+.resident .pt-field,
+.resident .pt-input,
+.resident form,
+.resident .pt-field-row {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.resident .pt-input {
+  font-size: 16px;
+}
+.resident .pt-avatar-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+.resident .pt-avatar-btn {
+  padding: 3px;
+}
+.resident .pt-avatar-btn.is-active,
+.resident .pt-chip.is-active,
+.resident .pt-btn-primary {
+  background: #ffcc79;
+}
+.resident .pt-chip {
+  font-size: 13px;
+  min-height: 34px;
+}
+.resident .pt-btn-primary {
+  min-height: 43px;
+  color: #432333;
+}
+.resident-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding-top: 12px;
+  border-top: 1px dashed #b98760;
+}
+.resident-shortcuts button {
+  padding: 10px 12px;
+  border: 1px solid #be9367;
+  border-radius: 9px;
+  color: #563343;
+  background: #ffefd0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: inherit;
+  font-weight: bold;
+}
+.resident-owner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.resident-owner img {
+  width: 38px;
+}
+.resident-owner small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pt-passport .pt-passport-tabs .hb-button {
+  flex: 1 1 auto;
+  padding-inline: 6px;
+  min-height: 40px;
+}
+.pt-passport .hb-code {
+  user-select: all;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.55;
+  font-size: 16px;
+}
+.pt-passport summary {
+  cursor: pointer;
+  min-height: 32px;
+  color: #774535;
+  font-size: 13px;
+}
+.pt-passport .hb-paper {
+  gap: 10px;
+}
+.pt-passport .hb-check input {
+  flex-shrink: 0;
+}
+.resident button:focus-visible,
+.pt-passport button:focus-visible {
+  outline: 3px solid #0b766d;
+  outline-offset: 2px;
+}
+@media (max-width: 385px) {
+  .resident .pt-avatar-grid {
+    gap: 4px;
+  }
+  .resident .pt-avatar-btn {
+    padding: 1px;
+    border-radius: 7px;
+  }
+  .resident .pt-chip {
+    padding: 4px 8px;
+  }
+  .resident-shortcuts button {
+    font-size: 12px;
+    padding: 10px 8px;
+  }
+  .pt-passport .pt-passport-tabs .hb-button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+}
+
+.resident-room {
+  overflow-wrap: anywhere;
+}
+.resident {
+  grid-template-columns: minmax(0, 1fr);
+}
+.resident .resident-owner strong {
+  min-width: 0;
+}
+@media (max-width: 380px) {
+  .resident .pt-avatar-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.resident .pt-account-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 1px dashed #bf9469;
+  color: #572f3b;
+  background: #fff2d4;
+  font: inherit;
+  font-weight: bold;
+  min-height: 42px;
+  border-radius: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+}

@@ -1,0 +1,117 @@
+// Real browser smoke test against an ephemeral localhost town. No saved user
+// profiles, production hosts, screenshots or trace files containing codes.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { accountMail } from '../server/account-mail.mjs'
+import { createSite } from '../server/site.mjs'
+
+const load = createRequire(resolve(process.env.POPTOWN_BROWSER_DIR || '.', 'package.json'))
+const { chromium } = load('playwright-core')
+const directory = mkdtempSync(join(tmpdir(), 'pt-resident-'))
+let latest
+const mail = accountMail({ POPTOWN_IDENTITY_KEY: randomBytes(32).toString('hex') }, async ({ code }) => {
+  latest = code
+})
+const site = createSite({
+  mail,
+  craftFile: join(directory, 'art.json'),
+  dbFile: join(directory, 'town.sqlite'),
+})
+let browser
+try {
+  site.server.listen(0, '127.0.0.1')
+  await once(site.server, 'listening')
+  const origin = 'http://127.0.0.1:' + site.server.address().port
+  const url = origin + '/town?lang=zh&space=river'
+  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const button = (page, name) => page.getByRole('button', { name, exact: true })
+  const me = (page) => button(page, '我的 · 个人资料和镇民护照')
+  async function device(width, height) {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      locale: 'zh-CN',
+      hasTouch: width < 500,
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(30000)
+    await page.goto(url)
+    await button(page, '取个昵称').waitFor()
+    const bar = await page.locator('.west-tools').boundingBox()
+    const profile = await me(page).boundingBox()
+    assert.ok(bar && profile && profile.x + profile.width <= width && profile.x >= 0)
+    assert.ok(await page.locator('.west-tools').evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
+    return page
+  }
+  const desk = await device(1280, 840)
+  await button(desk, '取个昵称').click()
+  await desk.getByLabel('昵称', { exact: true }).fill('溪边画家')
+  await button(desk, '头像 3').click()
+  await button(desk, '保存资料').click()
+  await desk.getByRole('dialog').waitFor({ state: 'hidden' })
+  await desk.reload()
+  await me(desk).click()
+  assert.equal(await desk.getByLabel('昵称', { exact: true }).inputValue(), '溪边画家')
+  assert.equal(await button(desk, '头像 3').getAttribute('aria-pressed'), 'true')
+  await button(desk, '镇民护照').click()
+  await button(desk, '使用旧通行码或管理游客身份').click()
+  await button(desk, '生成备用恢复码').click()
+  const backup = await desk.locator('.hb-code').innerText()
+  assert.ok(backup.startsWith('PT-R-'))
+  await button(desk, '换设备').click()
+  await button(desk, '生成五分钟通行码').click()
+  const transfer = await desk.locator('.hb-code').innerText()
+  async function signIn(page, code) {
+    await button(page, '已有身份？登录').click()
+    await button(page, '使用旧通行码或管理游客身份').click()
+    const submit = button(page, '登录并切换身份')
+    await page.getByLabel('通行码或恢复码', { exact: true }).fill(code)
+    assert.ok(await submit.isDisabled())
+    await page.getByRole('checkbox').check()
+    await Promise.all([page.waitForEvent('load'), submit.click()])
+    await me(page).click()
+    assert.equal(await page.getByLabel('昵称', { exact: true }).inputValue(), '溪边画家')
+    assert.equal(await button(page, '头像 3').getAttribute('aria-pressed'), 'true')
+    assert.ok(!page.url().includes(code))
+    assert.ok(await page.locator('.resident').evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
+  }
+  const phone = await device(375, 812)
+  await signIn(phone, transfer)
+  const replacement = await device(320, 720)
+  await signIn(replacement, backup)
+  await button(replacement, '镇民护照').click()
+  await button(replacement, '使用旧通行码或管理游客身份').click()
+  await button(replacement, '生成备用恢复码').waitFor()
+  await button(replacement, '返回邮箱登录').click()
+  await replacement.getByLabel('常用邮箱', { exact: true }).fill('resident@example.org')
+  await button(replacement, '发送验证码').click()
+  const code = replacement.getByLabel('6 位邮箱验证码', { exact: true })
+  await code.waitFor()
+  await code.fill(latest)
+  await button(replacement, '验证邮箱').click()
+  await Promise.all([replacement.waitForEvent('load'), button(replacement, '保存当前身份').click()])
+  await me(replacement).click()
+  assert.equal(await replacement.getByLabel('昵称', { exact: true }).inputValue(), '溪边画家')
+  await replacement.getByLabel('昵称', { exact: true }).fill('云游画家')
+  await button(replacement, '保存资料').click()
+  await replacement.getByRole('dialog').waitFor({ state: 'hidden' })
+  await me(replacement).click()
+  await button(replacement, '镇民护照').click()
+  await replacement.getByText('r***@example.org', { exact: true }).waitFor()
+  await button(replacement, '退出登录').click()
+  await Promise.all([replacement.waitForEvent('load'), button(replacement, '确认退出').click()])
+  await button(replacement, '取个昵称').waitFor()
+  const direct = await browser.newPage()
+  await direct.goto(url + '&living=home')
+  await direct.getByRole('dialog').first().waitFor()
+  assert.equal(await direct.locator('.arrival-card').count(), 0)
+  console.log('PASS resident onboarding, profile, transfer, recovery, mobile toolbar and direct link')
+} finally {
+  await browser?.close()
+  if (site.server.listening) await site.shutdown()
+  rmSync(directory, { recursive: true, force: true })
+}

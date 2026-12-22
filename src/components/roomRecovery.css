@@ -1,0 +1,66 @@
+.pt-crossroads {
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background:
+    linear-gradient(#37243859, #362432a1),
+    url(/assets/town/empty-bay.webp) center/cover;
+  color: #582e25;
+  padding: 24px;
+  font:
+    500 16px/1.7 var(--font-display),
+    sans-serif;
+}
+.pt-crossroads section {
+  max-width: 438px;
+  background: #fff0ce;
+  border: 4px solid #60372e;
+  outline: 3px solid #ffd18c;
+  box-shadow:
+    0 8px #643928,
+    0 17px 60px #22142e96;
+  padding: clamp(16px, 4vw, 32px);
+  border-radius: 10px;
+}
+.pt-crossroads small {
+  letter-spacing: 2px;
+  color: #95552a;
+  font-weight: 700;
+}
+.pt-crossroads h1 {
+  font-size: 24px;
+  line-height: 1.35;
+  margin: 12px 0;
+}
+.pt-crossroads form {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.pt-crossroads input,
+.pt-crossroads button {
+  border: 2px solid #78412e;
+  background: #fffaf0;
+  padding: 10px;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+.pt-crossroads button {
+  background: #237260;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pt-crossroads button:disabled {
+  background: #a39579;
+  cursor: default;
+}
+.pt-crossroads a {
+  display: inline-block;
+  margin-top: 18px;
+  font-size: 14px;
+  color: #78412e;
+}

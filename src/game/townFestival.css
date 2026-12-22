@@ -1,0 +1,135 @@
+.tabby-call,
+.tabby-event > div {
+  font: 700 14px/1.35 var(--font-display);
+  color: #fff1cc;
+  background: linear-gradient(#58364a 0 8%, #402732 8% 92%, #331d2a 92%);
+  border: 2px solid #ffcb85;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 3px #2d1823,
+    0 4px 0 2px #281625c9;
+}
+.tabby-call {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  top: calc(max(16px, env(safe-area-inset-top)) + 60px);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.tabby-call svg {
+  width: 30px;
+  height: 23px;
+}
+.tabby-call.active,
+.tabby-call:hover {
+  background: #8c4843;
+}
+.tabby-event {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(290px, 86vw);
+  text-align: center;
+}
+.tabby-event > div {
+  display: grid;
+  gap: 5px;
+  padding: 11px 31px 11px 12px;
+  justify-items: center;
+}
+.tabby-event button {
+  color: inherit;
+  background: none;
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.tabby-event .tabby-hide {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  color: #ffcb85;
+  font-size: 22px;
+  width: 32px;
+  height: 33px;
+}
+.tabby-event .tabby-cafe {
+  color: #ffcb85;
+  text-decoration: underline;
+}
+.tabby-event progress {
+  height: 10px;
+  width: 80%;
+  accent-color: #fbac4d;
+}
+.tabby-event span {
+  font-size: 12px;
+  color: #ffcb85;
+}
+.tabby-pat {
+  display: block;
+  position: relative;
+  width: 100%;
+  touch-action: manipulation;
+  padding: 0;
+}
+.tabby-pat .town-tabby {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 6px 3px #24182077);
+}
+.tabby-pat:enabled:active .tabby-face {
+  transform: translateY(2px);
+}
+.tabby-pat i {
+  color: #ff6d89;
+  position: absolute;
+  bottom: 56%;
+  left: 28%;
+  font: 700 32px/1 sans-serif;
+  text-shadow: 2px 2px #642542;
+  animation: tabby-love 0.55s ease-out forwards;
+  pointer-events: none;
+}
+.tabby-belly,
+.tabby-tail {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: tabby-nap 2.8s steps(5) infinite alternate;
+}
+.tabby-tail {
+  animation: tabby-wag 2s steps(6) infinite alternate;
+}
+@keyframes tabby-nap {
+  to {
+    transform: scaleY(1.06);
+  }
+}
+@keyframes tabby-wag {
+  to {
+    transform: rotate(-14deg);
+  }
+}
+@keyframes tabby-love {
+  to {
+    transform: translate(4px, -44px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabby-belly,
+  .tabby-tail,
+  .tabby-pat i {
+    animation: none;
+  }
+}
+@media (max-height: 500px) {
+  .tabby-event {
+    width: 220px;
+    top: 54%;
+  }
+}

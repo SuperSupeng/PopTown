@@ -1,0 +1,253 @@
+import { version } from '../shared/version.mjs'
+import { isCloudRequest, isRoomRequest, isSocket } from '../shared/routes.mjs'
+import { DurableObject } from 'cloudflare:workers'
+import { harborSource } from '../server/harbor.mjs'
+import { readSpace } from '../shared/room.mjs'
+import { accountMail } from '../server/account-mail.mjs'
+import { resolveIdentity, roomOwner } from '../server/identity.mjs'
+import { setupRoom, roomHandler } from '../server/room-api.mjs'
+import { createMainWorld } from '../server/main-world.mjs'
+import { createBayHub } from '../server/bay-live.mjs'
+import {
+  RoomDatabase,
+  Reply,
+  requestAdapter,
+  HibernatingSocket,
+  type BaySocketMeta,
+  type MainSocketMeta,
+} from './bridge'
+
+const fail = (status: number, error: string) =>
+  Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } })
+const missing = () => fail(404, 'Not found')
+
+// A SQLite-backed object owns one named room. The public street shares the
+// default room only. Hibernatable WebSockets let idle rooms sleep without
+// accruing active compute duration.
+export class PopTownRoomDO extends DurableObject<Env> {
+  private readonly db: RoomDatabase
+  private readonly api: ReturnType<typeof roomHandler>
+  private readonly bay: ReturnType<typeof createBayHub>
+  private street?: ReturnType<typeof createMainWorld>
+  private readonly sockets = new Map<WebSocket, HibernatingSocket>()
+  private scheduledAlarm: number | null = null
+  private visitors = new Map<string, { start: number; weight: number }>()
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    this.db = new RoomDatabase(ctx.storage.sql)
+    ctx.storage.transactionSync(() => setupRoom(this.db))
+    const connect = () => this.db
+    this.api = roomHandler(
+      connect,
+      (_db: RoomDatabase, _write: boolean, run: () => unknown) => ctx.storage.transactionSync(run),
+      async (space: string, owner: string, id: string, shareText = false) =>
+        space === 'town'
+          ? harborSource(this.db, space, owner, id, shareText)
+          : JSON.parse(
+              await env.TOWN_ROOM.getByName('room:' + space).readHarborWork(space, owner, id, shareText),
+            ),
+      {
+        mail: accountMail(env),
+        remoteOwner: (space: string, token: string, secret: string) =>
+          env.TOWN_ROOM.getByName('room:town').resolveResident(space, token, secret),
+      },
+    )
+    this.bay = createBayHub(connect, {
+      timers: 'alarm',
+      onAlarm: (at) => this.syncAlarm(at),
+    })
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
+    this.restoreSockets()
+  }
+
+  resolveResident(space: string, token: string, secret: string): string | null {
+    const root = resolveIdentity(this.db, token, secret)
+    return root ? roomOwner(space, root) : null
+  }
+
+  readHarborWork(space: string, owner: string, id: string, shareText = false): string {
+    return JSON.stringify(harborSource(this.db, space, owner, id, shareText))
+  }
+
+  private mainWorld() {
+    return (this.street ??= createMainWorld({
+      craftStore: this.db.gallery(),
+      enableMcp: false,
+      protectedMcp: true,
+    }))
+  }
+
+  private restoreSockets() {
+    for (const raw of this.ctx.getWebSockets('bay')) {
+      const wrapped = new HibernatingSocket(raw, 4096)
+      const meta = wrapped.getMeta() as BaySocketMeta | null
+      if (!meta || meta.kind !== 'bay' || typeof meta.space !== 'string') {
+        wrapped.close(1011, 'Session reset')
+        continue
+      }
+      this.sockets.set(raw, wrapped)
+      this.bay.restore(meta.space, wrapped, meta)
+      if (wrapped.readyState !== 1) this.sockets.delete(raw)
+    }
+    const streetSockets = this.ctx.getWebSockets('ws')
+    if (streetSockets.length) {
+      const main = this.mainWorld()
+      for (const raw of streetSockets) {
+        const wrapped = new HibernatingSocket(raw, 12288)
+        const meta = wrapped.getMeta() as MainSocketMeta | null
+        this.sockets.set(raw, wrapped)
+        main.restoreSocket(wrapped, meta)
+        if (wrapped.readyState !== 1) this.sockets.delete(raw)
+      }
+    }
+  }
+
+  private syncAlarm(at: number | null) {
+    if (at === null) {
+      if (this.scheduledAlarm !== null) {
+        this.scheduledAlarm = null
+        void this.ctx.storage.deleteAlarm()
+      }
+      return
+    }
+    if (this.scheduledAlarm !== null && Math.abs(this.scheduledAlarm - at) < 250) return
+    this.scheduledAlarm = at
+    void this.ctx.storage.setAlarm(at)
+  }
+
+  private allowed(ip: string, weight: number) {
+    const now = Date.now()
+    let bucket = this.visitors.get(ip)
+    if (!bucket || now - bucket.start >= 10000) {
+      if (this.visitors.size >= 4096) {
+        for (const [id, row] of this.visitors) if (now - row.start >= 10000) this.visitors.delete(id)
+        if (this.visitors.size >= 4096) return false
+      }
+      bucket = { start: now, weight: 0 }
+      this.visitors.set(ip, bucket)
+    }
+    bucket.weight += weight
+    return bucket.weight <= 600
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+    const path = url.pathname
+    const req = requestAdapter(request)
+    const res = new Reply()
+    if (
+      !this.allowed(
+        req.socket.remoteAddress,
+        request.method === 'POST' ? 8 : request.headers.has('upgrade') ? 5 : 1,
+      )
+    )
+      return fail(429, 'Please slow down')
+    if (path === '/readyz') {
+      this.db.prepare('SELECT 1 FROM cups LIMIT 1').get()
+      return Response.json(
+        { ok: true, store: 'ready', runtime: 'cloudflare', hibernation: true, version },
+        { headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+    if (isRoomRequest(path)) {
+      if (path === '/bay-live') {
+        const space = readSpace(url.searchParams)
+        if (!space) return fail(400, '房间名无效。')
+        const pair = new WebSocketPair()
+        const server = pair[1]
+        this.ctx.acceptWebSocket(server, ['bay'])
+        const wrapped = new HibernatingSocket(server, 4096)
+        this.sockets.set(server, wrapped)
+        this.bay.accept(space, wrapped)
+        if (wrapped.readyState !== 1) this.sockets.delete(server)
+        return new Response(null, { status: 101, webSocket: pair[0] })
+      }
+      await this.api(req, res, missing)
+      return res.result ?? missing()
+    }
+    const main = this.mainWorld()
+    if (path === '/ws') {
+      if (!main.allowsSocket(req)) return fail(403, 'Connection unavailable')
+      const pair = new WebSocketPair()
+      const server = pair[1]
+      this.ctx.acceptWebSocket(server, ['ws'])
+      const wrapped = new HibernatingSocket(server, 12288)
+      this.sockets.set(server, wrapped)
+      main.accept(wrapped)
+      if (wrapped.readyState !== 1) this.sockets.delete(server)
+      return new Response(null, { status: 101, webSocket: pair[0] })
+    }
+    await main.handleApi(req, res)
+    return res.result ?? missing()
+  }
+
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    const wrapped = this.sockets.get(ws)
+    if (!wrapped) {
+      try {
+        ws.close(1011, 'Session reset')
+      } catch {
+        // ignore closed socket
+      }
+      return
+    }
+    wrapped.dispatchMessage(message)
+    if (wrapped.readyState !== 1) this.sockets.delete(ws)
+  }
+
+  webSocketClose(ws: WebSocket, code: number, reason: string) {
+    const wrapped = this.sockets.get(ws)
+    this.sockets.delete(ws)
+    wrapped?.dispatchClose()
+    try {
+      if (code === 1000 || (code >= 3000 && code <= 4999)) ws.close(code, reason)
+      else ws.close(1000)
+    } catch {
+      // ignore if already closed or auto-replied
+    }
+  }
+
+  webSocketError(ws: WebSocket) {
+    const wrapped = this.sockets.get(ws)
+    this.sockets.delete(ws)
+    wrapped?.dispatchError()
+    wrapped?.dispatchClose()
+  }
+
+  async alarm() {
+    this.scheduledAlarm = null
+    this.bay.tick(Date.now())
+  }
+}
+
+// This worker has no public route. The Pages origin uses its service binding.
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url)
+    const path = url.pathname
+    const origin = request.headers.get('origin')
+    if ((origin && origin !== url.origin) || request.headers.get('sec-fetch-site') === 'cross-site')
+      return fail(403, 'Invalid site origin')
+    if (!isCloudRequest(path)) return missing()
+    const space = isRoomRequest(path) ? readSpace(url.searchParams) : 'town'
+    if (!space) return fail(400, '房间名无效。')
+    const socket = isSocket(path)
+    if (socket !== (request.headers.get('upgrade')?.toLowerCase() === 'websocket'))
+      return fail(400, 'Invalid upgrade')
+    if (request.method !== 'GET' && (request.method !== 'POST' || socket || path === '/readyz'))
+      return fail(405, 'Method not allowed')
+    if (Number(request.headers.get('content-length')) > (isRoomRequest(path) ? 24576 : 65536))
+      return fail(413, 'Body too large')
+    try {
+      return await env.TOWN_ROOM.getByName('room:' + space).fetch(request)
+    } catch (error) {
+      console.error({
+        event: 'room_error',
+        path: isRoomRequest(path) ? path : 'street',
+        reason: error instanceof Error ? error.name : 'error',
+      })
+      return fail(503, '小镇暂时无法连接，请稍后再试。')
+    }
+  },
+} satisfies ExportedHandler<Env>

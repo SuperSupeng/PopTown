@@ -1,0 +1,54 @@
+{
+  "name": "poptown",
+  "version": "0.1.0",
+  "description": "A multiplayer pixel town for making things, opening resident shops and sharing work across towns.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite --host 127.0.0.1",
+    "dev:server": "node server/dev-server.mjs",
+    "assets": "node scripts/generate-assets.mjs",
+    "assets:vision": "node scripts/prepare-vision.mjs",
+    "build": "tsc -b && vite build && node scripts/pack-scenes.mjs",
+    "typecheck": "tsc -b --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "vitest run",
+    "test:streams": "NODE_OPTIONS=--import=./checks/streams.mjs node node_modules/vitest/vitest.mjs run && node --import ./checks/streams.mjs --test checks/*.test.mjs",
+    "preview": "node server/start.mjs",
+    "start": "node server/start.mjs",
+    "verify": "pnpm typecheck && pnpm test && pnpm build && node --test checks/*.test.mjs",
+    "release": "pnpm verify && node scripts/release.mjs",
+    "build:pages": "pnpm build && node scripts/build-pages.mjs",
+    "dev:worker": "cd worker && wrangler dev --local --ip 127.0.0.1 --port 8787 --inspector-port 9421",
+    "dev:pages": "cd cloudflare/pages && wrangler pages dev build --service TOWN_BACKEND=poptown --ip 127.0.0.1 --port 8788 --inspector-port 9422",
+    "types:worker": "cd worker && wrangler types bindings.d.ts --include-runtime=false",
+    "check:cloudflare": "node scripts/check-cloudflare.mjs",
+    "deploy:worker": "cd worker && wrangler deploy",
+    "deploy:pages": "cd cloudflare/pages && wrangler pages deploy build",
+    "verify:cloudflare": "pnpm verify && sh scripts/check-local-cloudflare.sh",
+    "check:public": "node scripts/check-public.mjs",
+    "release:source": "node scripts/check-public.mjs --zip"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4",
+    "wrangler": "^4.176.0"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "packageManager": "pnpm@11.22.0",
+  "private": true
+}

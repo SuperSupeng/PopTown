@@ -1,0 +1,223 @@
+.west, .west canvas, .west-loading, .west-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.west {
+  --x: max(16px, env(safe-area-inset-left));
+  --y: max(16px, env(safe-area-inset-top));
+  --paper: #fff1cc;
+  color: var(--paper);
+  user-select: none;
+  background: #492e31;
+}
+.west canvas {
+  touch-action: none;
+  outline: none;
+}
+.west a, .west button {
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.west-loading {
+  display: grid;
+  place-items: center;
+  background: #37212b;
+}
+.west .west-backdrop { background: #28152326; }
+.west-tools {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  right: max(16px, env(safe-area-inset-right));
+  pointer-events: none;
+  display: flex;
+  justify-content: space-between;
+}
+.west .west-panel {
+  font: 700 15px/1.3 var(--font-display);
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  background: linear-gradient(#58364a 0 9%, #402732 9% 91%, #331d2a 91%);
+  border: 2px solid #ffcb85;
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px #2d1823, 0 4px 0 2px #281625c9, 0 7px 10px #29131b4d;
+  overflow: hidden;
+}
+.west-tools :is(a,button), .west-guide button {
+  min-height: 38px;
+  min-width: 40px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.west-tools :is(button,a) + button { border-left: 2px solid #926248; }
+.west-tools svg { width: 20px; height: 20px; filter: drop-shadow(0 2px #271322); }
+.west-chevron {
+  border: 5px solid transparent;
+  border-top-color: #ffd292;
+  transform: translateY(3px);
+}
+.west [aria-expanded=true] .west-chevron { transform: rotate(180deg) translateY(2px); }
+.west .west-guide {
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--y) + 55px);
+  width: min(278px, 92vw);
+  max-height: calc(100% - var(--y) - 71px);
+  overflow-y: auto;
+  display: block;
+  padding: 9px;
+  background: #402732;
+}
+.west-guide header, .west-guide > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+  width: 100%;
+}
+.west-guide header, .west-guide span { color: #ffcb85; }
+.west-guide > button { border-bottom: 1px solid #82514a; }
+.west-guide p { margin: 12px 10px 6px; font: 500 13px/1.6 var(--font-sans); }
+.west .west-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  gap: 10px;
+  padding: 9px 14px;
+  white-space: nowrap;
+}
+.west-hint kbd {
+  padding: 1px 6px;
+  background: var(--paper);
+  border-radius: 4px;
+  color: #402732;
+}
+.west-panel :is(button,a):is(:hover,:focus-visible), .west .west-hint:hover {
+  background: #854649;
+  outline-offset: -4px;
+}
+@media (pointer: coarse) {
+  .west-tools :is(a,button), .west-guide button { min-height: 42px; }
+  .west-hint kbd { display: none; }
+}
+.west-mini { display: none; }
+.west .west-map, .west .west-map:hover, .west .west-map:focus-visible {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1672 / 941;
+  background-position: center;
+  background-size: cover;
+  border: 2px solid #ffcb85;
+  border-radius: 5px;
+}
+.west-map span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 11px;
+  height: 11px;
+  border-radius: 100%;
+  background: #ff506c;
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px #2d1823;
+}
+@media (max-aspect-ratio: 5/4) {
+  .west-mini:not([hidden]) {
+    display: block;
+    position: absolute;
+    right: var(--x);
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: clamp(125px, 34vw, 175px);
+  }
+  .west-mini .west-map {
+    display: block;
+    box-shadow: 0 0 0 3px #2d1823, 0 4px 0 2px #281625c9;
+  }
+  .west-mini .west-map-low { visibility: hidden; }
+  .west-mini span { width: 8px; height: 8px; }
+}
+@media (max-height: 590px) {
+  .west-guide .west-map { display: none; }
+}
+.town .west-guide { width: min(365px, calc(100vw - 32px)); }
+.street-destinations { display: grid; }
+.town .street-destinations {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  font-size: 13px;
+  gap: 0 6px;
+}
+.street-destinations button, .west .street-link {
+  display: flex;
+  text-align: left;
+  justify-content: space-between;
+  min-height: 39px;
+  padding: 7px;
+  border-bottom: 1px solid #82514a;
+}
+.west .street-link { align-items: center; color: #ffcb85; }
+.west .street-link:hover { background: #854649; }
+.west .west-guide { overscroll-behavior: contain; scrollbar-width: thin; }
+@media (max-width: 435px) {
+  .west-tools :is(button,a) { padding: 0 7px; gap: 5px; min-width: 34px; }
+  .west-tools svg { width: 18px; height: 18px; }
+  .west-tools .west-panel { font-size: 14px; }
+}
+@media (max-width: 335px) {
+  .west-tools button[aria-expanded] svg { display: none; }
+}
+
+.west-tools .west-me { background: #ffe19b; color: #442839; gap: 6px; white-space: nowrap; }
+.west-tools .west-me img { width: 27px; height: 27px; border: 1px solid #7e4738; border-radius: 6px; image-rendering: pixelated; }
+.west-tools .west-me:hover, .west-tools .west-me:focus-visible { background: #fff1bd; color: #442839; }
+.west-tools .west-me b { max-width: 102px; text-overflow: ellipsis; overflow: hidden; font-weight: 700; }
+.west .arrival-card {
+  position: absolute; top: calc(var(--y) + 61px); right: max(var(--x),env(safe-area-inset-right));
+  width: min(330px,calc(100% - 2 * var(--x))); padding: 14px; box-sizing: border-box;
+  line-height: 1.5; font-size: 14px; background: #fff0cc; border-radius: 11px;
+  color: #47283c; border: 2px solid #ffca83; box-shadow: 0 0 0 3px #402432,0 6px 0 2px #2b1526aa;
+  z-index: 2; max-height: calc(100% - var(--y) - 153px); overflow: auto;
+}
+.west .arrival-card strong { display: block; padding-right: 25px; font-size: 17px; font-family: var(--font-display); }
+.west .arrival-card p { margin: 6px 0 11px; color: #734638; }
+.west .arrival-card div { display: flex; flex-wrap: wrap; gap: 6px; }
+.west .arrival-card button { border-radius: 7px; padding: 7px 9px; font-size: 13px; font-weight: 800; min-height: 36px; }
+.west .arrival-card div button:first-child { background: #563049; color: #fff0ca; }
+.west .arrival-card div button + button { background: #f7d99d; }
+.west .arrival-card .arrival-close { position: absolute; top: 3px; right: 4px; font-size: 21px; line-height: 1; min-width: 36px; }
+.west .arrival-card button:hover,.west .arrival-card button:focus-visible { outline: 2px solid #915130; outline-offset: 1px; }
+@media(max-width:760px) {
+  .west-tools .west-me b { display: none; }
+  .west .arrival-card { top: calc(var(--y) + 113px); max-height: calc(100% - var(--y) - 205px); }
+}
+@media(max-width:520px) {
+  .west-tools :is(button,a) { min-width: 31px; padding: 0 6px; gap: 4px; }
+  .west-tools button[aria-expanded] svg { display:none; }
+  .west-tools .west-me img { width: 22px; height: 22px; }
+}
+@media(max-width:395px) {
+  .west-tools button[aria-expanded] { font-size:12px; max-width: 88px; line-height:1.14; }
+  .west-tools .west-me img { display: none; }
+  .west-tools :is(button,a) { padding:0 5px; min-width: 28px; }
+}
+@media(max-width:350px) {
+  .west-tools .west-chevron { display: none; }
+  .west-tools button[aria-expanded] { max-width:68px; }
+  .west-tools { left: 10px; right: 10px; }
+  .west .arrival-card div { gap:4px; }
+  .west .arrival-card button { padding-inline:6px; }
+}
+@media(max-height:465px) {
+  .west .arrival-card { top: calc(var(--y) + 60px); max-width: min(315px,52vw); max-height: calc(100% - var(--y) - 136px); padding:10px; }
+}

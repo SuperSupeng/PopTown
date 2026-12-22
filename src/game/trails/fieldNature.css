@@ -1,0 +1,192 @@
+.field-nature {
+  background: #fff4d7;
+  border: 2px solid #82493f;
+  box-shadow: 0 3px #5e3b37;
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: center;
+  color: #553139;
+  padding-bottom: 10px;
+  min-width: 0;
+}
+.field-nature .fn-picture {
+  position: relative;
+  background: #a5ddda;
+  border-bottom: 2px solid #82493f;
+}
+.field-nature .fn-picture svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320/152;
+  max-height: none;
+}
+.field-nature .fn-picture .fn-touch,
+.field-nature .fn-picture .fn-sky {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  appearance: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  cursor: pointer;
+  color: transparent;
+  opacity: 0;
+}
+.field-nature .fn-picture .fn-sky {
+  left: 12%;
+  width: 76%;
+  height: 46%;
+  cursor: ew-resize;
+}
+.field-nature .fn-picture .fn-touch:focus-visible,
+.field-nature .fn-picture .fn-sky:focus-visible {
+  outline: 3px solid #ffe680;
+  outline-offset: -5px;
+  opacity: 0.9;
+}
+.field-nature p {
+  margin: 9px 12px 6px;
+  font:
+    600 14px/1.55 system-ui,
+    sans-serif;
+  color: #543338;
+}
+.field-nature > button {
+  display: inline-block;
+  padding: 6px 14px;
+  background: #376963;
+  color: #fff9d4;
+  font:
+    700 14px/1.5 system-ui,
+    sans-serif;
+  border: 2px solid #304447;
+  border-radius: 7px;
+  cursor: pointer;
+  box-shadow: 0 2px #283b3e;
+}
+.field-nature > button:hover {
+  background: #407e71;
+}
+.field-nature > input {
+  appearance: auto;
+  cursor: ew-resize;
+  width: 76%;
+  margin: 2px auto;
+  display: block;
+  height: 26px;
+  accent-color: #e27740;
+}
+.fn-flight {
+  transform: translate(160px, 35px);
+}
+.fn-flight.fn-stop-1 {
+  transform: translate(78px, 63px);
+  animation: fn-collect 0.66s ease-out;
+}
+.fn-flight.fn-stop-2 {
+  transform: translate(242px, 63px);
+  animation: fn-cross 0.9s ease-in-out;
+}
+.fn-wings {
+  animation: fn-wing 0.13s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+  transform-box: fill-box;
+}
+.fn-twinkle {
+  animation: fn-pulse 1.1s ease infinite alternate;
+}
+.fn-sail {
+  transition: transform 1.5s cubic-bezier(0.16, 0.52, 0.3, 1);
+}
+.fn-float {
+  animation: fn-drift 2.7s ease-in-out infinite alternate;
+}
+.fn-wind {
+  stroke-dasharray: 45 12;
+  animation: fn-dash 2s linear infinite;
+}
+.fn-rain {
+  animation: fn-shower 0.8s linear infinite;
+}
+.fn-sprout {
+  animation: fn-grow 0.8s ease-out;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+@keyframes fn-grow {
+  from {
+    transform: scaleY(0.05);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes fn-shower {
+  from {
+    transform: translateY(-35px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+@keyframes fn-drift {
+  to {
+    transform: translate(-3px, 7px) rotate(16deg);
+  }
+}
+@keyframes fn-dash {
+  to {
+    stroke-dashoffset: -57;
+  }
+}
+@keyframes fn-pulse {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fn-wing {
+  to {
+    transform: scaleY(0.4);
+  }
+}
+@keyframes fn-collect {
+  from {
+    transform: translate(160px, 35px) scaleX(-1);
+  }
+  50% {
+    transform: translate(100px, 23px) scaleX(-1);
+  }
+  99% {
+    transform: translate(78px, 63px) scaleX(-1);
+  }
+}
+@keyframes fn-cross {
+  from {
+    transform: translate(78px, 63px);
+  }
+  50% {
+    transform: translate(160px, 28px);
+  }
+  to {
+    transform: translate(242px, 63px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-nature * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" xml:lang="zh-CN">
+ <title>PopTown 蓝翼号 · A4 原寸纸板手柄纸样</title>
+ <desc>比例 1 比 1，纸张 210 × 297 毫米。先用直尺检查右上角 50 毫米标尺。只剪黑色外轮廓，中间虚线保留。适配无保护壳 BBC micro:bit V2。</desc>
+ <style>
+ text{font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;fill:#352b42;font-weight:600;font-size:3.4px}
+ .title{font-size:7px;font-weight:900;letter-spacing:.6px}
+ .sub{font-size:3.3px;letter-spacing:.18px}
+ .cap{font-size:4.4px;font-weight:800}
+ .tiny{font-size:3px}
+ .center{text-anchor:middle}
+ .end{text-anchor:end}
+ .white{fill:#fff6cf}
+ .teal{fill:#1f675e}
+ .strong{font-weight:900}
+ .cut{stroke:#191322;stroke-width:.62;stroke-linejoin:round}
+ .mark{stroke:#875035;stroke-width:.43;stroke-dasharray:2 1;fill:none}
+ .paper{fill:#fff9de}
+ @media print{ @page{size:A4 portrait;margin:0} }
+ </style>
+ <defs>
+  <!-- Units are millimetres, including the cut line's centre. -->
+  <path id="outline" d="M12 9 19 2H52L68 8H142L158 2H191L198 9V48L190 56H156L141 62H126L119 70H91L84 62H69L54 56H20L12 48Z"/>
+  <g id="bird" shape-rendering="crispEdges">
+   <path fill="#302b43" d="M4 0H8V1H10V3H12V4H14V6H12V8H10V10H8V12H6V10H4V9H2V8H0V4H2V2H4Z"/>
+   <path fill="#22759c" d="M5 1H7V2H9V3H6V6H8V9H5V8H3V7H1V5H3V3H5Z"/>
+   <path fill="#7de4e4" d="M2 5H4V4H5V6H3V7H2ZM5 2H8V3H5Z"/>
+   <path fill="#fff7d5" d="M7 3H9V4H10V5H11V7H9V9H7V8H6V5H7Z"/>
+   <path fill="#352940" d="M8 4H9V5H8Z"/>
+   <path fill="#ef8350" d="M11 4H13V5H11Z M7 7H10V8H7Z"/>
+  </g>
+  <g id="feathers">
+   <path fill="#214766" d="M15 10 21 5H52L69 11H73V57H68L55 53H22L15 46Z"/>
+   <path fill="#3976a0" d="M16 11 22 6H51L69 12H72V54H67L56 51H23L16 45Z"/>
+   <path fill="#64c9cb" d="M18 11H45V13H52V16H59V19H64V23H69V30H65V27H58V25H49V22H39V20H31V18H24V15H18Z"/>
+   <path fill="#c1f3dd" d="M18 10H47V12H54V15H60V18H65V21H68V24H64V21H59V19H52V17H45V15H31V13H21V12H18Z"/>
+   <path fill="#56b8c1" d="M18 24H24V27H36V29H45V32H57V35H64V39H69V44H64V42H54V40H44V38H33V35H25V32H20V28H18Z"/>
+   <path fill="#a4e3d5" d="M18 22H24V25H35V27H44V30H56V33H63V35H58V34H49V32H39V30H29V28H22V26H18Z"/>
+   <path fill="#225779" d="M18 33H21V36H27V39H36V41H47V44H57V46H64V48H69V52H64V50H57V48H43V46H29V44H23V41H18Z"/>
+   <path fill="#ffda77" d="M57 11H59V13H61V15H59V17H57V15H55V13H57Z M23 38H26V41H23Z M62 44H64V46H62Z"/>
+   <path fill="#234460" d="M29 16H45V19H48V34H45V37H29V34H26V19H29Z"/>
+   <path fill="#fff2c3" d="M30 18H44V21H46V33H44V35H30V33H28V21H30Z"/>
+  </g>
+  <g id="diamond"><path fill="#a15837" d="M0 -3H1V-1H3V1H1V3H-1V1H-3V-1H-1V-3Z"/></g>
+  <g id="front">
+    <use href="#outline" fill="#ffdf92"/>
+    <use href="#feathers"/>
+    <use href="#feathers" transform="translate(210 0) scale(-1 1)"/>
+    <path fill="#3177a1" d="M32 22H36V27H39V22H43V28H41V30H39V32H36V30H34V28H32Z"/>
+    <path fill="#d97641" d="M167 25H169V23H171V21H174V23H176V25H178V31H174V26H171V31H167Z"/>
+    <g class="center">
+      <text class="white strong" x="37" y="47">左翼 · 下降</text>
+      <text class="white strong" x="173" y="47">右翼 · 上升</text>
+    </g>
+    <rect class="paper" x="77.5" y="9" width="55" height="46" rx="2"/>
+    <rect class="mark" x="77.5" y="9" width="55" height="46" rx="2"/>
+    <path fill="#b56c42" d="M105 11 100 16H103V19H107V16H110Z"/>
+    <g class="center">
+      <text x="105" y="23" class="strong">USB 朝前</text>
+      <text x="105" y="31" class="cap">micro:bit V2</text>
+      <text x="105" y="37.5">LED 朝上 · 虚线不剪</text>
+      <text x="105" y="44" class="tiny">55 × 46 mm</text>
+      <text x="105" y="51" class="tiny">金色触点朝向自己</text>
+    </g>
+    <g fill="#d39246">
+      <path d="M74 12H76V19H74ZM134 12H136V19H134ZM74 44H76V51H74ZM134 44H136V51H134Z"/>
+    </g>
+    <use href="#bird" transform="translate(99.4 57) scale(.8)"/>
+    <text x="95" y="60" class="end tiny strong">POP</text><text x="115" y="60" class="tiny strong">TOWN</text>
+    <use href="#outline" fill="none" class="cut"/>
+  </g>
+  <g id="tick"><path d="M0 0V-3" stroke="#352b42" stroke-width=".3"/></g>
+ </defs>
+ <use href="#bird" transform="translate(12 11) scale(1.1)"/>
+ <text x="31" y="18" class="title">蓝翼号</text>
+ <text x="31" y="24.2" class="sub">POPTOWN　/　纸板体感手柄　01</text>
+ <text x="173" y="14" class="center">先量这段 · 应为 50 mm</text>
+ <g transform="translate(148 23)">
+   <path d="M0 -5V0H50V-5" stroke="#342941" fill="none" stroke-width=".4"/>
+   <rect width="10" height="2" y="-2" fill="#342941"/>
+   <rect width="10" height="2" x="20" y="-2" fill="#342941"/>
+   <rect width="10" height="2" x="40" y="-2" fill="#342941"/>
+   <use href="#tick" x="5"/><use href="#tick" x="10"/><use href="#tick" x="15"/><use href="#tick" x="20"/>
+   <use href="#tick" x="25"/><use href="#tick" x="30"/><use href="#tick" x="35"/><use href="#tick" x="40"/><use href="#tick" x="45"/>
+ </g>
+ <path d="M12 29H198" stroke="#c5965a" stroke-width=".35"/>
+ <text x="12" y="36">A4 纵向　·　原尺寸 100%　·　关闭缩放、页眉和页脚　·　只剪最外圈黑实线</text>
+ <text x="12" y="44" class="cap">01　上层翼面</text>
+ <text x="198" y="44" class="end tiny">成品最大尺寸 186 × 68 mm</text>
+ <text x="105" y="45" class="center strong teal">↑　前方 · 留出线缆　↑</text>
+ <use href="#front" y="45"/>
+ <text x="12" y="124">断电摆板。让 USB 口靠近前缘，A 在左，B 在右。四条金棕色短线标记纸胶带固定位置。</text>
+ <text x="12" y="130">虚线框比裸板稍大，方便对齐。先核对插头有余量，再用纸胶带轻拢板角，避开元件和触点。</text>
+ <text x="12" y="144" class="cap">02　背面加固层</text>
+ <text x="198" y="144" class="end tiny">薄纸板可再做一层，两片对齐粘合</text>
+ <use href="#outline" y="149" class="cut" fill="#fffcf1"/>
+ <g transform="translate(0 149)" class="center">
+   <path d="M18 11 23 7H51L68 13H142L159 7H187L192 11V46L188 51H155L140 57H124L117 65H93L86 57H70L55 51H22L18 46Z" stroke="#d0b17d" stroke-width=".4" fill="none"/>
+   <use href="#bird" transform="translate(88.2 20) scale(2.4)"/>
+   <use href="#diamond" transform="translate(81 29)"/><use href="#diamond" transform="translate(128 41)"/>
+   <text x="105" y="17.8" class="sub">↑　与翼面同向　↑</text>
+   <text x="105" y="54.4" class="cap">蓝翼号</text>
+   <text x="105" y="60.5" class="tiny">HARBOR AIR MAIL</text>
+   <text x="49" y="21" class="cap">左翼向下</text>
+   <text x="49" y="28">飞鸟下降 · 青蛙蓄力</text>
+   <text x="49" y="38" class="strong">A　暂停 / 恢复</text>
+   <text x="49" y="44" class="tiny">通关后按 A 重玩</text>
+   <text x="161" y="21" class="cap">右翼向下</text>
+   <text x="161" y="28">飞鸟上升 · 青蛙起跳</text>
+   <text x="161" y="38" class="strong">B　切换角色</text>
+   <text x="161" y="44" class="tiny">A + B 同按重新校准</text>
+ </g>
+ <path d="M12 225H198" stroke="#c5965a" stroke-width=".35"/>
+ <text x="12" y="235" class="cap">起飞前，先找平衡</text>
+ <text x="198" y="235" class="end tiny">身体这一侧　↓</text>
+ <g class="center" fill="#327b8a">
+   <path d="M24 248H68V252H24Z M41 244H51V249H41Z"/>
+   <path transform="rotate(-12 105 250)" d="M83 248H127V252H83Z M100 244H110V249H100Z"/>
+   <path transform="rotate(12 164 250)" d="M142 248H186V252H142Z M159 244H169V249H159Z"/>
+   <path fill="#b55a34" d="M83 244H87V248H90L85 253 80 248H83ZM183 244H187V248H190L185 253 180 248H183Z"/>
+   <text x="46" y="265">①　平放半秒</text>
+   <text x="105" y="265">②　左翼压低半秒</text>
+   <text x="164" y="265">③　右翼压低半秒</text>
+ </g>
+ <text x="12" y="276">双手只握纸翼，线缆朝前留出松弛。轻轻左右倾斜，松动就先断电再调整。</text>
+ <text x="12" y="284" class="tiny teal">适配裸板 51.60 × 42.00 × 11.65 mm　·　BBC micro:bit V2　·　PopTown 自制手柄纸样</text>
+</svg>

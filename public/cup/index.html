@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <title>杯底来信 · 晴光咖啡馆 | PopTown</title>
+    <link rel="stylesheet" href="./cafe.css" />
+    <link rel="preload" as="image" href="./art/cafe.webp" />
+    <script defer src="./pottery.js"></script>
+    <script defer src="./cafe.js"></script>
+  </head>
+  <body>
+    <main class="world">
+      <div class="room">
+        <div class="glint"></div>
+        <h1>晴光咖啡馆<small>· &nbsp; P O P T O W N &nbsp; ·</small></h1>
+        <div id="shelves" aria-label="镇民的杯架" role="group"></div>
+        <button type="button" class="cat" data-cmd="cat" aria-label="摸摸窗边的橘猫"></button>
+        <span class="twinkle t1"></span><span class="twinkle t2"></span><span class="twinkle t3"></span>
+        <div class="petals" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <nav class="bar" aria-label="咖啡馆">
+        <div class="cluster">
+          <a class="wood" href="/town?lang=zh" id="back"
+            ><svg viewBox="0 0 16 16"><path d="M7 2H5V4H3V6H1V10H3V12H5V14H8V10H15V6H8V2Z" /></svg>海湾</a
+          >
+          <button class="wood square" data-cmd="music" aria-label="开启音效" aria-pressed="false" id="audio"></button>
+        </div>
+        <div class="cluster">
+          <button class="wood" data-cmd="make">
+            <svg viewBox="0 0 18 18">
+              <path fill="#ffe3a2" d="M3 2H13V4H11V6H13V7H15V14H13V16H3V14H1V7H3V6H5V4H3Z" />
+              <path fill="#d9793e" d="M1 9H15V12H1Z M4 13H12V14H4Z" />
+              <path fill="#fffbee" d="M3 7H5V9H3Z M6 4H8V6H6Z" /></svg
+            >捏杯子
+          </button>
+          <button class="wood" data-cmd="box" id="box">
+            <svg viewBox="0 0 18 18">
+              <path fill="#ffecc4" d="M1 3H17V15H1Z" />
+              <path stroke="#ac5e35" d="M1 4L9 10 17 4" fill="none" stroke-width="2" />
+              <path fill="#e35940" d="M7 8H11V12H7Z" /></svg
+            >小票匣
+          </button>
+        </div>
+      </nav>
+      <section class="counter">
+        <img class="koji" alt="" src="./art/koji.webp" draggable="false" />
+        <div class="talk parchment">
+          <span class="nametag">店长 · Koji</span>
+          <div id="line" aria-live="polite"></div>
+          <button class="cta big" data-cmd="order">用这只点单<span class="next"></span></button>
+        </div>
+      </section>
+      <button type="button" class="about" data-cmd="about">杯底来信 <span>?</span></button>
+      <div class="toast" id="notice" hidden role="status"></div>
+    </main>
+    <dialog id="dialog" aria-labelledby="heading">
+      <div id="screen"></div>
+    </dialog>
+    <noscript>请打开浏览器的 JavaScript 来体验杯底来信。</noscript>
+  </body>
+</html>

@@ -1,0 +1,358 @@
+import { drawDisplays, pieceAt } from './streetShowcase'
+import type { Facing, TimeOfDay, TownActor } from '../../../shared/street'
+import { distance, type Point } from '../../packs/walk-map'
+import type { StreetMap } from './streetMaps'
+import type { Resident, TownLife } from '../townLife'
+
+export type StreetState = {
+  life?: TownLife
+  onCup?: (cup: string) => void
+  onPerson?: (person: Resident) => void
+  paused: boolean
+  me: TownActor
+  timeOfDay: TimeOfDay
+  enter: (stop: string) => void
+  setTime: (phase: TimeOfDay) => void
+}
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max))
+const keys = new Map([
+  ['ArrowUp', [0, -1]],
+  ['KeyW', [0, -1]],
+  ['ArrowDown', [0, 1]],
+  ['KeyS', [0, 1]],
+  ['ArrowLeft', [-1, 0]],
+  ['KeyA', [-1, 0]],
+  ['ArrowRight', [1, 0]],
+  ['KeyD', [1, 0]],
+])
+
+export function mountStreet(
+  map: StreetMap,
+  canvas: HTMLCanvasElement,
+  mapPin: HTMLElement,
+  state: () => StreetState,
+  onHint: (stop?: string) => void,
+  onLoad: (status: 'ready' | 'failed') => void,
+) {
+  const { stops, paths, tour, size, arrival } = map
+  const { canWalk, route: plan } = paths
+  let zoom = 1,
+    desiredZoom = 1
+  const ctx = canvas.getContext('2d', { alpha: false })!
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const player = { ...arrival, facing: 'right' as Facing, step: 0 }
+  let pending: string | undefined, hint: string | undefined
+  let leg = -1,
+    pause = 0
+  let route: Point[] = []
+  let onArrival: (() => void) | undefined
+  let guided = false
+  const pressed = new Set<string>()
+  let scale = 1,
+    left = 0,
+    top = 0,
+    travel = 0
+  let time = 0,
+    last = 0,
+    raf = 0,
+    disposed = false
+
+  function camera() {
+    // Keep the original full composition on a wide display. Follow only
+    // where the viewport crops the art, leaving room to see ahead.
+    const { width, height } = size
+    scale = zoom * Math.max(canvas.width / width, canvas.height / height)
+    const w = canvas.width / scale,
+      h = canvas.height / scale
+    left = clamp((width - w) / 2, player.x - w * 0.6, player.x - w * 0.4)
+    top = clamp((height - h) / 2, player.y - h * 0.72, player.y - h * 0.34)
+    left = clamp(left, 0, width - w)
+    top = clamp(top, 0, height - h)
+  }
+
+  function resize() {
+    const density = Math.min(window.devicePixelRatio, 2, 2600 / canvas.clientWidth)
+    canvas.width = Math.round(canvas.clientWidth * density)
+    canvas.height = Math.round(canvas.clientHeight * density)
+    ctx.imageSmoothingQuality = 'high'
+    camera()
+  }
+
+  const interactive = (key: string) => !!(map.area || stops[key].shop || stops[key].spot)
+  const actions = Object.keys(stops).filter(interactive)
+  function nearby(): string | undefined {
+    return actions.find((key) => distance(player, stops[key]) < (key === 'pier' ? 3.4 : 2.5) * map.stride)
+  }
+
+  function setZoom(next: number) {
+    desiredZoom = clamp(next, 1, 2.25)
+  }
+
+  function wheel(e: WheelEvent) {
+    if (state().paused || e.ctrlKey || e.metaKey) return
+    e.preventDefault()
+    setZoom(desiredZoom * Math.exp(-e.deltaY * 0.002))
+  }
+
+  function walkTo(point: Point, action?: string) {
+    leg = -1
+    pressed.clear()
+    guided = false
+    onArrival = undefined
+    route = plan(player, point)
+    pending = route.length ? action : undefined
+  }
+
+  function startTour() {
+    guided = false
+    onArrival = undefined
+    pending = undefined
+    route = []
+    leg = 0
+    pause = 0.7
+    state().setTime('day')
+  }
+
+  function advanceTour(dt: number) {
+    if (leg < 0 || route.length) return
+    if (leg > 0) player.facing = tour[leg - 1][2]
+    pause -= dt
+    if (pause > 0) return
+    if (leg === tour.length) {
+      leg = -1
+      state().setTime('day')
+      return
+    }
+    const [point, phase] = tour[leg++]
+    state().setTime(phase)
+    guided = false
+    onArrival = undefined
+    route = plan(player, point)
+    pause = map.pause
+  }
+
+  function visit(key: string, arrived?: () => void, duringActivity = false) {
+    walkTo(stops[key], interactive(key) ? key : undefined)
+    if (!pending) return
+    onArrival = arrived
+    guided = duringActivity
+  }
+
+  function world(e: PointerEvent) {
+    const rect = canvas.getBoundingClientRect()
+    return {
+      x: left + ((e.clientX - rect.left) * canvas.width) / (rect.width * scale),
+      y: top + ((e.clientY - rect.top) * canvas.height) / (rect.height * scale),
+    }
+  }
+
+  function select(point: Point) {
+    if (map.area && state().life?.surprises.pop(point)) return
+    const sign = map.area && (pieceAt(state().life?.places ?? [], point) || pieceAt(state().life?.displays ?? [], point))
+    if (sign) {
+      pending = undefined
+      route = []
+      leg = -1
+      if (sign.kind === 'place') window.dispatchEvent(new CustomEvent('town:living', { detail: {tab: 'street', id:sign.id} }))
+      else if (sign.mug) state().onCup?.(sign.id)
+      else window.dispatchEvent(new CustomEvent('town:piece', { detail: sign.id }))
+      return
+    }
+    const person = map.area && state().life?.pick(map.area, point)
+    if (person) {
+      route = []
+      pending = undefined
+      leg = -1
+      state().onPerson?.(person)
+      return
+    }
+    const shop = map.hit(point)
+    if (shop) visit(shop)
+    else walkTo(point)
+  }
+
+  function click(e: PointerEvent) {
+    if (state().paused || e.button !== 0 || !e.isPrimary) return
+    canvas.focus({ preventScroll: true })
+    select(world(e))
+  }
+
+  function hover(e: PointerEvent) {
+    const point = world(e)
+    canvas.style.cursor =
+      map.hit(point) ||
+      (map.area &&
+        (state().life?.surprises.find(point) ||
+          (pieceAt(state().life?.places ?? [], point) || pieceAt(state().life?.displays ?? [], point)) ||
+          state().life?.pick(map.area, point)))
+        ? 'pointer'
+        : 'default'
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (state().paused || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (e.key === '+' || e.key === '=') setZoom(desiredZoom + 0.4)
+    if (e.key === '-') setZoom(desiredZoom - 0.4)
+    if (keys.has(e.code)) {
+      e.preventDefault()
+      leg = -1
+      pressed.add(e.code)
+      route = []
+      pending = undefined
+    } else if (e.code === 'KeyF' && !e.repeat) {
+      state().life?.surprises.pop()
+    } else if (e.code === 'KeyE' && !e.repeat) {
+      const action = nearby()
+      if (action) visit(action)
+    } else if (e.code === 'Escape') {
+      leg = -1
+      route = []
+      pending = undefined
+    }
+  }
+  const keyup = (e: KeyboardEvent) => pressed.delete(e.code)
+  const release = () => pressed.clear()
+
+  function move(dt: number) {
+    const start = { x: player.x, y: player.y }
+    advanceTour(dt)
+    let budget = dt * (leg < 0 ? map.speed : map.tourSpeed)
+    if (pressed.size) {
+      let x = 0,
+        y = 0
+      for (const code of pressed) {
+        const [dx, dy] = keys.get(code)!
+        x += dx
+        y += dy
+      }
+      const length = Math.hypot(x, y) || 1
+      // Slide against the curb. Short substeps prevent crossing a corner on slow devices.
+      while (budget > 0) {
+        const d = Math.min(2, budget)
+        const nx = player.x + (x * d) / length,
+          ny = player.y + (y * d) / length
+        if (canWalk(nx, player.y)) player.x = nx
+        if (canWalk(player.x, ny)) player.y = ny
+        budget -= d
+      }
+    } else {
+      while (route.length && budget > 0) {
+        const next = route[0],
+          d = distance(player, next)
+        if (d <= budget) {
+          player.x = next.x
+          player.y = next.y
+          route.shift()
+          budget -= d
+        } else {
+          player.x += ((next.x - player.x) * budget) / d
+          player.y += ((next.y - player.y) * budget) / d
+          budget = 0
+        }
+      }
+    }
+    const moved = distance(start, player)
+    if (moved > 0.05) {
+      const dx = player.x - start.x,
+        dy = player.y - start.y
+      player.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+      travel += moved
+      player.step = Math.floor(travel / map.stride + 1) % 4
+      placePin()
+    } else {
+      travel = player.step = 0
+    }
+    if (!route.length && pending) {
+      const action = pending
+      pending = undefined
+      player.step = 0
+      player.facing = stops[action].facing ?? 'up'
+      const arrived = onArrival
+      onArrival = undefined
+      guided = false
+      if (arrived) arrived()
+      else state().enter(action)
+    }
+    const nextHint = route.length || leg >= 0 ? undefined : nearby()
+    if (nextHint !== hint) onHint((hint = nextHint))
+  }
+
+  function placePin() {
+    mapPin.style.left = (player.x / size.width) * 100 + '%'
+    mapPin.style.top = (player.y / size.height) * 100 + '%'
+    mapPin.parentElement?.classList.toggle('west-map-low', player.y > 792)
+  }
+  placePin()
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+  void map.load().then(
+    (paint) => {
+      if (disposed) return
+      onLoad('ready')
+      function frame(now: number) {
+        raf = requestAnimationFrame(frame)
+        if (now - last < 1000 / 62) return
+        const dt = Math.min(0.06, (now - last) / 1000)
+        last = now
+        const { paused, me, timeOfDay, life } = state()
+        if (life?.deskRequest && map.area === 'commons' && !pending) {
+          walkTo(life.deskRequest)
+          life.deskRequest = undefined
+        }
+        if (life?.meetAt && life.meetAt.area === map.area) {
+          walkTo(life.meetAt)
+          life.meetAt = undefined
+        }
+        if (paused) release()
+        // A workshop may open immediately while the avatar walks there.
+        if (!paused || (guided && pending)) move(dt)
+        if (life && map.area) {
+          life.area = map.area
+          life.player = player
+          if (!paused) life.surprises.update(dt, player, map.area, reduceMotion.matches)
+          life.update(dt, timeOfDay)
+        }
+        if (!reduceMotion.matches) time += dt
+        zoom += (desiredZoom - zoom) * (reduceMotion.matches ? 1 : 1 - Math.exp(-12 * dt))
+        if (Math.abs(zoom - desiredZoom) < 0.001) zoom = desiredZoom
+        camera()
+        ctx.setTransform(scale, 0, 0, scale, -Math.round(left * scale), -Math.round(top * scale))
+        paint(ctx, me, player, time, timeOfDay, leg < 0 ? route.at(-1) : undefined, life)
+        if (life && map.area) {
+          drawDisplays(ctx, life.displays, time)
+          drawDisplays(ctx, life.places, time)
+        }
+      }
+      frame(performance.now())
+      canvas.addEventListener('wheel', wheel, { passive: false })
+      canvas.addEventListener('pointerdown', click)
+      canvas.addEventListener('pointermove', hover)
+      window.addEventListener('keydown', keydown)
+      window.addEventListener('keyup', keyup)
+      window.addEventListener('blur', release)
+    },
+    () => {
+      if (!disposed) onLoad('failed')
+    },
+  )
+
+  return {
+    visit,
+    toggleZoom: () => setZoom(desiredZoom > 1.05 ? 1 : 1.7),
+    select,
+    startTour,
+    destroy() {
+      disposed = true
+      observer.disconnect()
+      cancelAnimationFrame(raf)
+      canvas.removeEventListener('wheel', wheel)
+      canvas.removeEventListener('pointerdown', click)
+      canvas.removeEventListener('pointermove', hover)
+      window.removeEventListener('keydown', keydown)
+      window.removeEventListener('keyup', keyup)
+      window.removeEventListener('blur', release)
+    },
+  }
+}

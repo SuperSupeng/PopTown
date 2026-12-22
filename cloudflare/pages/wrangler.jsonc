@@ -1,0 +1,9 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "poptown",
+  "pages_build_output_dir": "./build",
+  "compatibility_date": "2026-12-16",
+  "services": [
+    { "binding": "TOWN_BACKEND", "service": "poptown" }
+  ]
+}

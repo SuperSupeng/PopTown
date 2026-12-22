@@ -1,0 +1,88 @@
+name: PopTown release checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.22.0
+      - run: pnpm audit --audit-level=high --registry=https://registry.npmjs.org
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.22.0
+      - run: pnpm check:public
+      - run: pnpm install --frozen-lockfile
+      - run: python3 hardware/check-controller.py
+      - run: sudo apt-get update && sudo apt-get install -y webp
+      - run: pnpm assets:vision
+      - run: pnpm release
+      - run: node checks/release-smoke.mjs release/PopTown-*.tar.gz
+      - name: Verify resident profiles and passports in Chrome
+        env:
+          POPTOWN_BROWSER_DIR: ${{ runner.temp }}/poptown-browser
+        run: |
+          npm install --prefix "$POPTOWN_BROWSER_DIR" --no-audit --no-fund --ignore-scripts --no-save playwright-core@1.65.1
+          node checks/resident-browser.mjs
+      - run: pnpm release:source
+      - run: sh scripts/check-local-cloudflare.sh
+      - name: Check archive integrity
+        run: |
+          cd release
+          sha256sum --check *.sha256
+      - name: Preserve the reviewed archives
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: poptown-${{ github.sha }}
+          path: release/PopTown-v*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [dependencies, verify]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release PopTown v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: poptown-${{ github.sha }}
+          path: release
+      - name: Publish the tested commit and its exact archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          tag="v$(jq -er .version package.json)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${COMMIT_MESSAGE%%$'\n'*}" == "Release PopTown $tag" ]]
+          grep -Fxq "## $tag" CHANGELOG.md
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq length)" = 0
+          cd release
+          shopt -s nullglob
+          archives=(PopTown-"$tag"-source-*.zip PopTown-"$tag"-node-*.tar.gz)
+          test "${#archives[@]}" = 2
+          for archive in "${archives[@]}"; do
+            sha256sum --check "$archive.sha256"
+            test "$(sha256sum "$archive")" = "$(cat "$archive.sha256")"
+          done
+          cd ..
+          gh release create "$tag" --target "$GITHUB_SHA" --title "PopTown $tag" --notes-file CHANGELOG.md \
+            release/PopTown-"$tag"-source-*.zip{,.sha256} release/PopTown-"$tag"-node-*.tar.gz{,.sha256}
