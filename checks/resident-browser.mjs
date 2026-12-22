@@ -99,6 +99,30 @@ try {
       return false
     })
     assert.ok(movingWater, 'the water should move while standing still')
+    const box = await canvas.boundingBox()
+    const tapCanvas = async (x, y) => {
+      const device = width < 500 ? walk.touchscreen : walk.mouse
+      const px = box.x + box.width * x,
+        py = box.y + box.height * y
+      if (width < 500) await device.tap(px, py)
+      else await device.click(px, py)
+    }
+    const mode = async (name) => walk.locator('main.west[data-view=' + name + ']').waitFor()
+    const position = () => pin.evaluate((n) => [n.style.left, n.style.top])
+    const initial = await position()
+    await tapCanvas(
+      (830 * before.a + before.e) / (before.w * before.a),
+      (737 * before.a + before.f) / (before.h * before.a),
+    )
+    await mode('eye')
+    await walk.waitForFunction(
+      () => document.querySelector('.west-map span').style.getPropertyValue('--yaw') === '0rad',
+    )
+    assert.deepEqual(await position(), initial)
+    if (width < 500) await button(walk, '返回俯视').click()
+    else await walk.keyboard.press('Escape')
+    await mode('map')
+    assert.deepEqual(await position(), initial)
     if (width < 500) {
       const box = await canvas.boundingBox()
       await walk.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.51)
@@ -135,11 +159,42 @@ try {
       await walk.keyboard.up('ArrowDown')
       assert.ok(await pin.evaluate((n) => parseFloat(n.style.top) < 35))
     }
+    await button(walk, '第一人称').click()
+    await mode('eye')
+    if (width < 500) {
+      await button(walk, '海湾').click()
+      const prev = await pin.evaluate((n) => parseFloat(n.style.top))
+      await tapCanvas(0.5, 0.81)
+      await walk.waitForFunction(
+        (y) => parseFloat(document.querySelector('.west-map span').style.top) < y - 3,
+        prev,
+      )
+      await button(walk, '返回俯视').click()
+    } else {
+      const x = box.x + box.width * 0.5,
+        y = box.y + box.height * 0.5
+      await walk.mouse.move(x, y)
+      await walk.mouse.down()
+      await walk.mouse.move(x - 167, y, { steps: 4 })
+      await walk.mouse.up()
+      await walk.waitForFunction(
+        () => parseFloat(document.querySelector('.west-map span').style.getPropertyValue('--yaw')) > 0.2,
+      )
+      await button(walk, '海湾').click()
+      await walk.locator('main.west[data-view=eye] canvas[data-ready=ready][data-area=bay]').waitFor()
+      await walk.keyboard.down('w')
+      await walk.waitForFunction(() => parseFloat(document.querySelector('.west-map span').style.top) < 75)
+      await walk.keyboard.up('w')
+      const moved = await position()
+      await walk.keyboard.press('v')
+      await mode('map')
+      assert.deepEqual(await position(), moved)
+    }
     assert.deepEqual(errors, [])
     await walk.context().close()
   }
   console.log(
-    'PASS animated harbor, keyboard walking, mobile tap-to-walk, camera tracking, zoom and two-way district transitions',
+    'PASS first person, drag, mobile tap, viewpoint continuity, animated harbor, keyboard walking, mobile tap-to-walk, camera tracking, zoom and two-way district transitions',
   )
   const declined = await browser.newPage({ viewport: { width: 320, height: 640 }, locale: 'zh-CN' })
   const invited = await browser.newPage({ viewport: { width: 360, height: 740 }, locale: 'zh-CN' })

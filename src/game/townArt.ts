@@ -81,7 +81,7 @@ const feet = {
   residents: [244, 500, 757, 1014, 1267, 1521],
 }
 
-function resident(ctx: Context, sheet: HTMLImageElement, p: Resident, t: number) {
+export function resident(ctx: Context, sheet: HTMLImageElement, p: Resident, t: number) {
   const classic = p.sheet === 'residents'
   // Column zero in the workshop sheets faces the viewer. Only the two
   // profile poses belong in the walk cycle. Keep the shadow planted.
@@ -190,11 +190,11 @@ const lantern = new Path2D(
 // Wait for the scene and player only. Resident sheets load on their first
 // appearance and a broken optional sprite cannot block entry to town.
 const sheets: Partial<Record<Resident['sheet'], HTMLImageElement>> = {}
-function readySheet(key: Resident['sheet']) {
+export function readySheet(key: Resident['sheet']) {
   const sheet = (sheets[key] ??= picture('/assets/town/' + key + '.webp'))
   return sheet.complete && sheet.naturalWidth ? sheet : undefined
 }
-const cast = picture('/assets/west/cast.webp')
+export const cast = picture('/assets/west/cast.webp')
 export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter> {
   const crowd = new StreetCrowd(paths[area])
   const followers = new Map<string, Point>()

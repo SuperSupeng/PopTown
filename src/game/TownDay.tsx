@@ -19,6 +19,7 @@ type Props = {
   life: TownLife
   me: TownActor
   lang: Lang
+  peer?: string
   panel?: DayPanel
   setPanel: (panel?: DayPanel) => void
   area: Zone
@@ -108,6 +109,7 @@ export default function TownDay({
   me,
   lang,
   panel,
+  peer,
   setPanel,
   area,
   jump,
@@ -764,8 +766,8 @@ export default function TownDay({
                   {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
                     l('本机地址仅限这台设备使用。', 'Localhost links only work on this device.')}
                 </small>
-                {people.map((p) => (
-                  <div className="day-row" key={p.id}>
+                {[...people].sort((a,b)=>Number(b.id===peer)-Number(a.id===peer)).map((p) => (
+                  <div className="day-row" key={p.id} style={p.id===peer?{backgroundColor:'#ffebba'}:undefined}>
                     <b>
                       {p.name}
                       {p.id === id ? l('（我）', ' (me)') : ''}

@@ -27,6 +27,7 @@ import { TownLife } from '../townLife'
 import TownDay, { type DayPanel } from '../TownDay'
 import { courtyard, districts } from './streetMaps'
 import { mountStreet, type StreetState } from './streetController'
+import type { EyeMode } from './eye/view'
 import './west.css'
 
 type Props = {
@@ -138,7 +139,14 @@ export default function StreetView({
   const [area, setArea] = useState<Zone>(landing ? areaOf(landing) : entry ? areaOf(entry) : 'bay')
   const [life] = useState(() => (town ? new TownLife() : undefined))
   const map = town ? districts[area] : courtyard
+  const [mode, setMode] = useState<EyeMode>('map')
+  const cameraPreference = useRef({ enabled: false, notify: setMode })
+  const eye = mode === 'eye'
   const [panel, setPanel] = useState<DayPanel>()
+  const [peer, setPeer] = useState<string>()
+  useEffect(() => {
+    if (panel !== 'friends') setPeer(undefined)
+  }, [panel])
   const [plans, setPlans] = useState<BoardPlan[]>([])
   const [shop, setShop] = useState<Destination>()
   const [trailSite, setTrailSite] = useState<Destination>()
@@ -231,6 +239,10 @@ export default function StreetView({
     life,
     onCup: (cup) => keep?.open({ cup }),
     onPerson: (person) => setPanel({ person }),
+    onPeer: (id) => {
+      setPeer(id)
+      setPanel('friends')
+    },
     enter(key) {
       const stop = map.stops[key]
       if (stop.to) return jump(stop.to, undefined, undefined, area)
@@ -262,6 +274,8 @@ export default function StreetView({
       () => latest.current,
       setHint,
       loaded,
+      town ? cameraPreference.current : undefined,
+      from && map.area ? (arrival.y < 450 ? 'down' : 'up') : undefined,
     )
     controller.current = scene
     if (pending.current) scene.visit(pending.current, arrivalAction.current)
@@ -297,18 +311,33 @@ export default function StreetView({
   const back = t(lang, '前往公共主街', 'Visit public Main Street')
   const phase = t(lang, '切换时段', 'Change time of day')
   const bag = t(lang, '打开背包', 'Open pocket')
-  const instructions =
-    (town ? t(lang, '走到路牌就能换街区。', 'Walk to a trail sign to cross districts. ') : '') +
-    t(
-      lang,
-      '点击地面行走，点击店铺自动走到门口。也可以用方向键或 WASD 移动，按 E 互动。',
-      'Tap to walk or choose a shop to walk in. Move with WASD or arrows and press E to interact.',
-    )
+  const toggleEye = eye
+    ? t(lang, '返回俯视', 'Overhead')
+    : mode === 'loading'
+      ? t(lang, '取消载入', 'Cancel loading')
+      : t(lang, '第一人称', 'First person')
+  const lookHelp = t(lang, '拖动环顾，点地行走，点人物或店铺互动。', 'Drag to look, tap to walk or interact.')
+  const instructions = eye
+    ? lookHelp +
+      t(lang, '方向键转向，WASD 移动，V 返回俯视。', ' Turn with ← →, move with WASD, return with V.')
+    : (town
+        ? t(
+            lang,
+            '点自己或按 V 进入第一人称，走到路牌切换街区。',
+            'Tap yourself or press V for first person. Walk to signs to cross districts. ',
+          )
+        : '') +
+      t(
+        lang,
+        '点击地面行走，点击店铺自动走到门口。也可以用方向键或 WASD 移动，按 E 互动。',
+        'Tap to walk or choose a shop to walk in. Move with WASD or arrows and press E to interact.',
+      )
 
   return (
     <>
       <main
         className={town ? 'west town' : 'west'}
+        data-view={mode}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setMenu(false)
         }}
@@ -358,6 +387,35 @@ export default function StreetView({
             </button>
           </div>
           <div className="west-panel">
+            {town && (
+              <button
+                type="button"
+                className="eye-toggle"
+                aria-label={toggleEye}
+                aria-pressed={eye}
+                title={toggleEye + ' (V)'}
+                aria-keyshortcuts="V"
+                disabled={status !== 'ready' || menu}
+                onClick={() => {
+                  setMenu(false)
+                  controller.current?.toggleView()
+                  canvas.current?.focus({ preventScroll: true })
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {eye ? (
+                    <path fill="currentColor" d="M2 4h8v7H2zM13 4h9v4h-9zM2 14h8v6H2zM13 11h9v9h-9z" />
+                  ) : (
+                    <>
+                      <path d="M1 12Q12 -3 23 12Q12 27 1 12Z" fill="#ffe1a3" />
+                      <circle cx="12" cy="12" r="5" fill="#372440" />
+                      <circle cx="13" cy="11" r="2" fill="white" />
+                    </>
+                  )}
+                </svg>
+                <span>{toggleEye}</span>
+              </button>
+            )}
             <button title={zoom} aria-label={zoom} onClick={() => controller.current?.toggleZoom()}>
               <Icon name="zoom" />
             </button>
@@ -414,6 +472,44 @@ export default function StreetView({
             </button>
           </div>
         </nav>
+        {town && !menu && !modalOpen && !panel && !trailOpen && !livingOpen && status === 'ready' && (
+          <>
+            {mode !== 'map' && (
+              <div className={'eye-note ' + mode} key={mode} role="status">
+                {mode === 'loading'
+                  ? t(lang, '正在走进小镇…', 'Entering the street…')
+                  : mode === 'error'
+                    ? t(lang, '街景载入失败，可点眼睛重试', 'Street unavailable. Tap the eye to retry.')
+                    : lookHelp}
+              </div>
+            )}
+            {eye && (
+              <button
+                type="button"
+                className="eye-step"
+                aria-label={t(lang, '按住向前走', 'Hold to walk forward')}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  controller.current?.advance(true)
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerCancel={() => controller.current?.advance(false)}
+                onPointerUp={() => controller.current?.advance(false)}
+                onLostPointerCapture={() => controller.current?.advance(false)}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') controller.current?.advance(true)
+                }}
+                onKeyUp={() => controller.current?.advance(false)}
+                onBlur={() => controller.current?.advance(false)}
+              >
+                <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden>
+                  <path d="M4 17 14 7l10 10M7 23l7-7 7 7" stroke="currentColor" strokeWidth="3" fill="none" />
+                </svg>
+              </button>
+            )}
+          </>
+        )}
         {town && (
           <ResidentPrompt
             first={first}
@@ -421,7 +517,7 @@ export default function StreetView({
             onOpen={onProfile}
             onMake={() => keep?.open('make')}
             hasValue={!!keep?.overview?.mine.length || !!keep?.overview?.letters.length}
-            visible={!menu && !modalOpen && !panel && !trailOpen && !livingOpen && status === 'ready'}
+            visible={!eye && !menu && !modalOpen && !panel && !trailOpen && !livingOpen && status === 'ready'}
           />
         )}
         <section className={menu ? 'west-guide west-panel' : 'west-mini'} hidden={!!hint && !menu}>
@@ -550,6 +646,7 @@ export default function StreetView({
       {life && (
         <TownDay
           {...{ me, life, lang, panel, setPanel, area, jump, travel, onAgent }}
+          peer={peer}
           plans={plans}
           presence={venue || (modalOpen ? shop : undefined)}
           hidden={menu || modalOpen || livingOpen || trailOpen || status !== 'ready'}

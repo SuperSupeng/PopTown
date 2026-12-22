@@ -1,3 +1,4 @@
+import { viewpoint, type CameraPreference } from './eye/view'
 import { follow, streetZoom } from './streetCamera'
 import { drawDisplays, pieceAt } from './streetShowcase'
 import type { TimeOfDay, TownActor } from '../../../shared/street'
@@ -10,6 +11,7 @@ export type StreetState = {
   life?: TownLife
   onCup?: (cup: string) => void
   onPerson?: (person: Resident) => void
+  onPeer?: (id: string) => void
   paused: boolean
   me: TownActor
   timeOfDay: TimeOfDay
@@ -36,6 +38,8 @@ export function mountStreet(
   state: () => StreetState,
   onHint: (stop?: string) => void,
   onLoad: (status: 'ready' | 'failed') => void,
+  preference?: CameraPreference,
+  facing?: Player['facing'],
 ) {
   const { stops, paths, tour, size, arrival } = map
   const { canWalk, route: plan } = paths
@@ -46,7 +50,9 @@ export function mountStreet(
   const gates = Object.keys(stops).filter((k) => stops[k].to)
   const ctx = canvas.getContext('2d', { alpha: false })!
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const player: Player = { ...arrival, facing: 'right', step: 0 }
+  const player: Player = { ...arrival, facing: facing ?? (map.area ? 'up' : 'right'), step: 0 }
+  const eye =
+    map.area && preference ? viewpoint(map.area, player, canvas, mapPin, preference, reduceMotion) : undefined
   let pending: string | undefined, hint: string | undefined
   let leg = -1,
     pause = 0
@@ -112,7 +118,7 @@ export function mountStreet(
   }
 
   function wheel(e: WheelEvent) {
-    if (state().paused || e.ctrlKey || e.metaKey) return
+    if (state().paused || eye?.active || e.ctrlKey || e.metaKey) return
     e.preventDefault()
     setZoom(desiredZoom * Math.exp(-e.deltaY * 0.002))
   }
@@ -127,6 +133,7 @@ export function mountStreet(
   }
 
   function startTour() {
+    eye?.leave()
     guided = false
     onArrival = undefined
     pending = undefined
@@ -196,15 +203,70 @@ export function mountStreet(
     else walkTo(point)
   }
 
+  function toggleView() {
+    if (!eye || crossing || state().paused) return
+    release()
+    if (!guided) {
+      leg = -1
+      route = []
+      pending = undefined
+      onArrival = undefined
+    }
+    eye.toggle()
+  }
   function click(e: PointerEvent) {
     if (crossing || state().paused || e.button !== 0 || !e.isPrimary) return
     canvas.focus({ preventScroll: true })
-    select(world(e))
+    if (eye?.active) {
+      eye.pointerDown(e)
+      return
+    }
+    const point = world(e)
+    const touch = e.pointerType === 'touch' ? (12 * canvas.width) / canvas.clientWidth / scale : 0
+    if (
+      eye &&
+      Math.abs(point.x - player.x) <= Math.max(17, touch) &&
+      Math.abs(point.y - player.y + 29) <= 31
+    ) {
+      toggleView()
+      return
+    }
+    select(point)
   }
-
+  function tap(e: PointerEvent) {
+    if (!eye?.active || state().paused || crossing) {
+      eye?.cancel()
+      return
+    }
+    const target = eye.pointerUp(e)
+    if (!target) return
+    if ('stop' in target) visit(target.stop)
+    else if ('ground' in target) {
+      const p = target.ground
+      walkTo({ x: clamp(p.x, 0, size.width - 1), y: clamp(p.y, 0, size.height - 1) })
+    } else if ('resident' in target) {
+      route = []
+      pending = undefined
+      leg = -1
+      state().onPerson?.(target.resident)
+    } else if ('peer' in target) {
+      route = []
+      pending = undefined
+      leg = -1
+      state().onPeer?.(target.peer)
+    } else if ('soap' in target) state().life?.surprises.pop(target.soap)
+    else select(target.display)
+  }
+  const cancelPointer = () => eye?.cancel()
   function hover(e: PointerEvent) {
+    if (eye?.active) {
+      if (!state().paused) eye.pointerMove(e)
+      canvas.style.cursor = e.buttons ? 'grabbing' : 'grab'
+      return
+    }
     const point = world(e)
     canvas.style.cursor =
+      (eye && Math.abs(point.x - player.x) < 18 && Math.abs(point.y - player.y + 29) < 31) ||
       map.hit(point) ||
       (map.area &&
         (state().life?.surprises.find(point) ||
@@ -217,6 +279,15 @@ export function mountStreet(
 
   function keydown(e: KeyboardEvent) {
     if (state().paused || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (eye && e.code === 'KeyV' && !e.repeat) {
+      e.preventDefault()
+      toggleView()
+      return
+    }
+    if (eye?.active && e.code === 'Escape') {
+      toggleView()
+      return
+    }
     if (e.key === '+' || e.key === '=') setZoom(desiredZoom + 0.4)
     if (e.key === '-') setZoom(desiredZoom - 0.4)
     if (keys.has(e.code)) {
@@ -237,21 +308,47 @@ export function mountStreet(
     }
   }
   const keyup = (e: KeyboardEvent) => pressed.delete(e.code)
-  const release = () => pressed.clear()
+  const release = () => {
+    pressed.clear()
+    eye?.cancel()
+  }
+  function advance(held: boolean) {
+    if (!held) {
+      pressed.delete('touch')
+      return
+    }
+    if (!eye?.active || state().paused) return
+    route = []
+    pending = undefined
+    leg = -1
+    pressed.add('touch')
+  }
 
   function move(dt: number) {
     const start = { x: player.x, y: player.y }
     if (crossing) return
     advanceTour(dt)
     let budget = dt * (leg < 0 ? map.speed : map.tourSpeed)
-    if (pressed.size) {
-      let x = 0,
+    const manual = pressed.size > 0
+    if (eye?.active) budget *= 0.59
+    if (manual) {
+      let turn = 0,
+        x = 0,
         y = 0
       for (const code of pressed) {
+        if (code === 'touch') {
+          y -= 1
+          continue
+        }
+        if (eye?.active && (code === 'ArrowLeft' || code === 'ArrowRight')) {
+          turn += code === 'ArrowLeft' ? -1 : 1
+          continue
+        }
         const [dx, dy] = keys.get(code)!
         x += dx
         y += dy
       }
+      if (eye?.active) ({ x, y } = eye.move(x, y, turn, dt))
       const length = Math.hypot(x, y) || 1
       // Slide against the curb. Short substeps prevent crossing a corner on slow devices.
       while (budget > 0) {
@@ -286,7 +383,9 @@ export function mountStreet(
       // flickering between the front and profile poses at each corner.
       const horizontal = player.facing === 'left' || player.facing === 'right'
       const sideways = Math.abs(dx) > Math.abs(dy) * (horizontal ? 0.85 : 1.15)
-      player.facing = sideways ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+      if (eye?.active) {
+        if (!manual) eye.follow({ x: dx, y: dy }, dt)
+      } else player.facing = sideways ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
       travel += moved
       const gait = travel / map.stride
       player.step = Math.floor(gait + 0.5) % 4
@@ -304,7 +403,7 @@ export function mountStreet(
       const action = pending
       pending = undefined
       player.step = player.lift = 0
-      player.facing = stops[action].facing ?? 'up'
+      if (!eye?.active) player.facing = stops[action].facing ?? 'up'
       const arrived = onArrival
       onArrival = undefined
       guided = false
@@ -329,6 +428,7 @@ export function mountStreet(
     (paint) => {
       if (disposed) return
       onLoad('ready')
+      eye?.resume()
       function frame(now: number) {
         raf = requestAnimationFrame(frame)
         // The display clock already paces animation. Dropping frames with a
@@ -359,16 +459,25 @@ export function mountStreet(
         if (Math.abs(zoom - desiredZoom) < 0.001) zoom = desiredZoom
         camera(dt)
         ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale)
-        paint(ctx, me, player, time, timeOfDay, leg < 0 ? route.at(-1) : undefined, life)
-        if (life && map.area) {
-          drawDisplays(ctx, life.displays, time)
-          drawDisplays(ctx, life.places, time)
+        const target = leg < 0 ? route.at(-1) : undefined
+        if (eye?.scene && life) {
+          eye.scene.draw(ctx, eye.view(), time, timeOfDay, life, me, target)
+        } else {
+          paint(ctx, me, player, time, timeOfDay, target, life)
+          if (life && map.area) {
+            drawDisplays(ctx, life.displays, time)
+            drawDisplays(ctx, life.places, time)
+          }
         }
+        eye?.blend(ctx, dt)
       }
       frame(performance.now())
       canvas.addEventListener('wheel', wheel, { passive: false })
       canvas.addEventListener('pointerdown', click)
       canvas.addEventListener('pointermove', hover)
+      canvas.addEventListener('pointerup', tap)
+      canvas.addEventListener('pointercancel', cancelPointer)
+      canvas.addEventListener('lostpointercapture', cancelPointer)
       window.addEventListener('keydown', keydown)
       window.addEventListener('keyup', keyup)
       window.addEventListener('blur', release)
@@ -380,16 +489,25 @@ export function mountStreet(
 
   return {
     visit,
-    toggleZoom: () => setZoom(desiredZoom > 1.05 ? 1 : closeZoom()),
+    toggleView,
+    advance,
+    toggleZoom: () => {
+      if (eye?.active) eye.leave()
+      setZoom(desiredZoom > 1.05 ? 1 : closeZoom())
+    },
     select,
     startTour,
     destroy() {
       disposed = true
+      eye?.dispose()
       observer.disconnect()
       cancelAnimationFrame(raf)
       canvas.removeEventListener('wheel', wheel)
       canvas.removeEventListener('pointerdown', click)
       canvas.removeEventListener('pointermove', hover)
+      canvas.removeEventListener('pointerup', tap)
+      canvas.removeEventListener('pointercancel', cancelPointer)
+      canvas.removeEventListener('lostpointercapture', cancelPointer)
       window.removeEventListener('keydown', keydown)
       window.removeEventListener('keyup', keyup)
       window.removeEventListener('blur', release)

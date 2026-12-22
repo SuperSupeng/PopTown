@@ -239,3 +239,64 @@
   .town canvas[data-ready=ready] { animation: walk-in .38s ease-out; }
   @keyframes walk-in { from { opacity: .15; } to { opacity: 1; } }
 }
+
+/* Street-level view keeps the existing map marker as a bearing indicator. */
+.west-tools .eye-toggle { color: #ffe1a3; }
+.west-tools .eye-toggle[aria-pressed=true] { background:#246564; color:#fff3cc; }
+.west[data-view=eye] .west-map::before { display:none; }
+.west[data-view=eye] .west-map span::after {
+  content:"";
+  position:absolute;
+  inset:50% auto auto 50%;
+  width:0;
+  height:0;
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-bottom:10px solid #fff0ac;
+  transform: translate(-50%,-50%) rotate(var(--yaw,0rad)) translateY(-12px);
+  filter: drop-shadow(0 1px 2px #301732);
+}
+.west .eye-note {
+  position:absolute;
+  top:calc(var(--y) + 119px);
+  left:50%;
+  transform: translateX(-50%);
+  max-width:calc(100% - 32px);
+  width:max-content;
+  text-align:center;
+  padding:7px 13px;
+  border-radius:8px;
+  background:#2e1c2de6;
+  font:600 13px/1.5 var(--font-sans);
+  pointer-events:none;
+}
+.west .eye-note.eye, .west .eye-note.error { animation:eye-help 5s forwards; }
+@keyframes eye-help { 0%,80% {opacity:1;} 100% {opacity:0;visibility:hidden;} }
+.west .eye-step {
+  display:none;
+  position:absolute;
+  bottom:max(87px,calc(env(safe-area-inset-bottom) + 79px));
+  left:var(--x);
+  width:61px;
+  height:61px;
+  touch-action:none;
+  -webkit-touch-callout:none;
+  border:2px solid #ffdb9e;
+  box-shadow:0 0 0 3px #37212d;
+  background:#402732d9;
+  border-radius:50%;
+}
+.west .eye-step:active { background:#266d69; }
+@media (pointer:coarse), (max-width:740px) {
+  .west .eye-step { display:grid; place-content:center; }
+  .west-tools .eye-toggle span {display:none;}
+  .west[data-view=eye] .west-hint { max-width:51%;white-space:normal; }
+}
+@media (max-width:610px) {
+  .west-tools .eye-toggle span {display:none;}
+  .west[data-view=eye] .west-mini:not([hidden]) {display:none;}
+}
+@media (max-width:365px) {
+  .town .west-tools :is(button,a) {padding:0 4px;min-width:25px;}
+  .town .west-tools .west-panel {font-size:12px;}
+}

@@ -10,6 +10,8 @@ Shape a cup in the pottery studio. Hide a letter at the bottom and leave it at t
 
 You can walk around together, or leave something for the next person to find after you’ve logged off.
 
+Click your character or press **V** to see the street at eye level. Drag to look around. Click the ground to walk, or choose a storefront or resident to interact. On a phone, hold the forward arrow to keep walking. On a keyboard, move with **WASD** and turn with **← →**. Press **V** or **Esc** to return overhead at the same spot.
+
 ## Try a drawing relay
 
 1. [Open a shop](https://poptown.darren-su.com/town?lang=en&living=studio). Pick a spot, choose a relay and publish the first drawing. Try drawing just the sail of a boat.
