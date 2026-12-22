@@ -1,7 +1,8 @@
 import { drawDisplays, pieceAt } from './streetShowcase'
-import type { Facing, TimeOfDay, TownActor } from '../../../shared/street'
+import type { TimeOfDay, TownActor } from '../../../shared/street'
 import { distance, type Point } from '../../packs/walk-map'
 import type { StreetMap } from './streetMaps'
+import type { Player } from './streetActors'
 import type { Resident, TownLife } from '../townLife'
 
 export type StreetState = {
@@ -41,7 +42,7 @@ export function mountStreet(
     desiredZoom = 1
   const ctx = canvas.getContext('2d', { alpha: false })!
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const player = { ...arrival, facing: 'right' as Facing, step: 0 }
+  const player: Player = { ...arrival, facing: 'right', step: 0 }
   let pending: string | undefined, hint: string | undefined
   let leg = -1,
     pause = 0
@@ -58,27 +59,33 @@ export function mountStreet(
     raf = 0,
     disposed = false
 
-  function camera() {
+  function camera(dt?: number) {
     // Keep the original full composition on a wide display. Follow only
     // where the viewport crops the art, leaving room to see ahead.
     const { width, height } = size
     scale = zoom * Math.max(canvas.width / width, canvas.height / height)
     const w = canvas.width / scale,
       h = canvas.height / scale
-    left = clamp((width - w) / 2, player.x - w * 0.6, player.x - w * 0.4)
-    top = clamp((height - h) / 2, player.y - h * 0.72, player.y - h * 0.34)
-    left = clamp(left, 0, width - w)
-    top = clamp(top, 0, height - h)
+    const targetX = clamp((width - w) / 2, player.x - w * 0.6, player.x - w * 0.4)
+    const targetY = clamp((height - h) / 2, player.y - h * 0.72, player.y - h * 0.34)
+    // Follow the edges of the dead zone gently. Zoom already has its own easing.
+    const blend =
+      dt === undefined || reduceMotion.matches || zoom !== desiredZoom ? 1 : 1 - Math.exp(-16 * dt)
+    left = clamp(left + (targetX - left) * blend, 0, Math.max(0, width - w))
+    top = clamp(top + (targetY - top) * blend, 0, Math.max(0, height - h))
   }
 
   function resize() {
     const density = Math.min(window.devicePixelRatio, 2, 2600 / canvas.clientWidth)
+    if (!canvas.clientWidth || !canvas.clientHeight) return
     canvas.width = Math.round(canvas.clientWidth * density)
     canvas.height = Math.round(canvas.clientHeight * density)
-    ctx.imageSmoothingQuality = 'high'
+    ctx.imageSmoothingQuality = 'medium'
     camera()
   }
 
+  // Warm the walk mask before the first keyboard event.
+  canWalk(arrival.x, arrival.y)
   const interactive = (key: string) => !!(map.area || stops[key].shop || stops[key].spot)
   const actions = Object.keys(stops).filter(interactive)
   function nearby(): string | undefined {
@@ -149,12 +156,14 @@ export function mountStreet(
 
   function select(point: Point) {
     if (map.area && state().life?.surprises.pop(point)) return
-    const sign = map.area && (pieceAt(state().life?.places ?? [], point) || pieceAt(state().life?.displays ?? [], point))
+    const sign =
+      map.area && (pieceAt(state().life?.places ?? [], point) || pieceAt(state().life?.displays ?? [], point))
     if (sign) {
       pending = undefined
       route = []
       leg = -1
-      if (sign.kind === 'place') window.dispatchEvent(new CustomEvent('town:living', { detail: {tab: 'street', id:sign.id} }))
+      if (sign.kind === 'place')
+        window.dispatchEvent(new CustomEvent('town:living', { detail: { tab: 'street', id: sign.id } }))
       else if (sign.mug) state().onCup?.(sign.id)
       else window.dispatchEvent(new CustomEvent('town:piece', { detail: sign.id }))
       return
@@ -184,7 +193,8 @@ export function mountStreet(
       map.hit(point) ||
       (map.area &&
         (state().life?.surprises.find(point) ||
-          (pieceAt(state().life?.places ?? [], point) || pieceAt(state().life?.displays ?? [], point)) ||
+          pieceAt(state().life?.places ?? [], point) ||
+          pieceAt(state().life?.displays ?? [], point) ||
           state().life?.pick(map.area, point)))
         ? 'pointer'
         : 'default'
@@ -256,17 +266,23 @@ export function mountStreet(
     if (moved > 0.05) {
       const dx = player.x - start.x,
         dy = player.y - start.y
-      player.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+      // Keep the current axis on nearly diagonal segments instead of
+      // flickering between the front and profile poses at each corner.
+      const horizontal = player.facing === 'left' || player.facing === 'right'
+      const sideways = Math.abs(dx) > Math.abs(dy) * (horizontal ? 0.85 : 1.15)
+      player.facing = sideways ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
       travel += moved
-      player.step = Math.floor(travel / map.stride + 1) % 4
+      const gait = travel / map.stride
+      player.step = Math.floor(gait + 0.5) % 4
+      player.lift = reduceMotion.matches ? 0 : Math.sin(gait * (Math.PI / 2)) ** 2
       placePin()
     } else {
-      travel = player.step = 0
+      travel = player.step = player.lift = 0
     }
     if (!route.length && pending) {
       const action = pending
       pending = undefined
-      player.step = 0
+      player.step = player.lift = 0
       player.facing = stops[action].facing ?? 'up'
       const arrived = onArrival
       onArrival = undefined
@@ -293,8 +309,9 @@ export function mountStreet(
       onLoad('ready')
       function frame(now: number) {
         raf = requestAnimationFrame(frame)
-        if (now - last < 1000 / 62) return
-        const dt = Math.min(0.06, (now - last) / 1000)
+        // The display clock already paces animation. Dropping frames with a
+        // fixed interval halves the rate on many 75–120 Hz displays.
+        const dt = last ? clamp((now - last) / 1000, 0, 0.06) : 0
         last = now
         const { paused, me, timeOfDay, life } = state()
         if (life?.deskRequest && map.area === 'commons' && !pending) {
@@ -317,8 +334,8 @@ export function mountStreet(
         if (!reduceMotion.matches) time += dt
         zoom += (desiredZoom - zoom) * (reduceMotion.matches ? 1 : 1 - Math.exp(-12 * dt))
         if (Math.abs(zoom - desiredZoom) < 0.001) zoom = desiredZoom
-        camera()
-        ctx.setTransform(scale, 0, 0, scale, -Math.round(left * scale), -Math.round(top * scale))
+        camera(dt)
+        ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale)
         paint(ctx, me, player, time, timeOfDay, leg < 0 ? route.at(-1) : undefined, life)
         if (life && map.area) {
           drawDisplays(ctx, life.displays, time)

@@ -51,6 +51,26 @@ const routines: Routine[] = [
   ['residents',5,'Theo',1380,681,true,'arcade','games','diner','office','我在试做一款两个人一起翻牌的游戏。','I’m testing a memory game for two.'],
 ]
 
+// Some neighbors are already at work or on an outing when the doors open.
+const morning: Partial<Record<string, Destination>> = {
+  Byte: 'gym',
+  Otto: 'library',
+  Yui: 'diner',
+  Mei: 'yoga',
+  Aya: 'zen',
+  Rin: 'office',
+  Ben: 'gym',
+  June: 'library',
+  Ivy: 'yoga',
+  Sol: 'zen',
+  Sora: 'games',
+  Lulu: 'diner',
+  Ash: 'office',
+  Theo: 'games',
+}
+
+export const residentScale = (y: number) => 0.77 + Math.min(1, y / 840) * 0.14
+
 const exchanges = [
   ['一起喝咖啡吗？', '好呀，我请客！', 'Coffee?', 'My treat!'],
   ['等会儿去哪？', '去山谷散步吧。', 'Where next?', 'The valley!'],
@@ -245,38 +265,40 @@ export class TownLife {
       p.step = p.route.length ? Math.floor(p.stride / 16) % 4 : 0
     }
   }
-  residents: Resident[] = routines.map(([sheet, row, name, x, y, left, home, day, sunset, night, zh, en], id) => {
-    const start = [16, 17, 18, 19, 24, 25].includes(id) ? day : home
-    const point = start === home ? { x, y } : { x: allStops[start].x, y: allStops[start].y }
-    return {
-      ...point,
-      id,
-      sheet,
-      row,
-      name,
-      seat:
-        sheet === 'residents' && Math.hypot(x - allStops[home].x, y - allStops[home].y) > 75
-          ? allStops[home]
-          : { x, y },
-      left,
-      home,
-      day,
-      sunset,
-      night,
-      greeting: { zh, en },
-      area: areaOf(start),
-      goal: start,
-      place: point,
-      wait: [1, 2, 9, 14, 20, 23].includes(id) ? 1 + (id % 5) : 9 + ((id * 13) % 24),
-      stride: 0,
-      route: [],
-      flip: left,
-      turn: 0,
-      special: start === home,
-      talk: 0,
-      cooldown: 0,
-    }
-  })
+  residents: Resident[] = routines.map(
+    ([sheet, row, name, x, y, left, home, day, sunset, night, zh, en], id) => {
+      const start = morning[name] ?? home
+      const point = start === home ? { x, y } : { x: allStops[start].x, y: allStops[start].y }
+      return {
+        ...point,
+        id,
+        sheet,
+        row,
+        name,
+        seat:
+          sheet === 'residents' && Math.hypot(x - allStops[home].x, y - allStops[home].y) > 75
+            ? allStops[home]
+            : { x, y },
+        left,
+        home,
+        day,
+        sunset,
+        night,
+        greeting: { zh, en },
+        area: areaOf(start),
+        goal: start,
+        place: point,
+        wait: [1, 2, 9, 14, 20, 23].includes(id) ? 1 + (id % 5) : 9 + ((id * 13) % 24),
+        stride: 0,
+        route: [],
+        flip: left,
+        turn: 0,
+        special: start === home,
+        talk: 0,
+        cooldown: 0,
+      }
+    },
+  )
   lang: Lang = 'zh'
   area: Zone = 'bay'
   player?: Player
@@ -290,30 +312,56 @@ export class TownLife {
   private conversation = 0
   private silence = { bay: 0.65, commons: 1.2, valley: 1.6 }
 
+  constructor() {
+    for (const p of this.residents) {
+      if (p.special) continue
+      p.place = this.vacancy(p, p.goal)
+      p.x = p.place.x
+      p.y = p.place.y
+      p.flip = p.x > allStops[p.goal].x
+      p.wait += (p.id * 5) % 19
+    }
+  }
+
   pick(zone: Zone, point: Point) {
     return this.residents
-      .filter((p) => p.area === zone && Math.abs(p.x - point.x) < 21 && point.y > p.y - 57 && point.y < p.y + 4)
+      .filter(
+        (p) =>
+          p.area === zone &&
+          Math.abs(p.x - point.x) < 20 &&
+          point.y > p.y - 60 * residentScale(p.y) &&
+          point.y < p.y + 4,
+      )
       .sort((a, b) => b.y - a.y)[0]
   }
 
   private vacancy(p: Resident, goal: Destination) {
     const area = areaOf(goal),
       at = allStops[goal]
-    const reserved = this.residents.filter((q) => q !== p && areaOf(q.goal) === area)
-    for (const r of [36, 48, 67, 85, 104, 130]) {
-      for (let i = 0; i < 16; i++) {
-        const a = ((i + (p.id % 2) * 8) * Math.PI) / 8
-        const x = Math.round(at.x + Math.cos(a) * r),
-          y = Math.round(at.y + Math.sin(a) * r)
-        if (
-          paths[area].canWalk(x, y) &&
-          paths[area].clearPath(at, { x, y }) &&
-          reserved.every((q) => distance(q.place, { x, y }) > 33)
-        )
-          return { x, y }
+    // Reserve the seats even while their owners are away. A returning
+    // shopkeeper should never have to sit on top of another visitor.
+    const reserved: Point[] = []
+    for (const q of this.residents) {
+      if (q === p) continue
+      if (areaOf(q.goal) === area) reserved.push(q.place)
+      if (areaOf(q.home) === area) reserved.push(q.seat)
+    }
+    if (area === this.area && this.player) reserved.push(this.player)
+    let aroundCorner: Point | undefined
+    for (const gap of [52, 39]) {
+      for (const r of [56, 76, 98, 122, 146]) {
+        for (let i = 0; i < 24; i++) {
+          const a = ((i + (p.id % 2) * 12) * Math.PI) / 12
+          const x = Math.round(at.x + Math.cos(a) * r)
+          const y = Math.round(at.y + Math.sin(a) * r)
+          if (!paths[area].canWalk(x, y)) continue
+          if (reserved.some((q) => Math.abs(q.x - x) < gap && Math.abs(q.y - y) < gap + 6)) continue
+          if (paths[area].clearPath(at, { x, y })) return { x, y }
+          aroundCorner ??= { x, y }
+        }
       }
     }
-    return { x: at.x, y: at.y }
+    return aroundCorner ?? { x: at.x, y: at.y }
   }
 
   send(p: Resident, goal: Destination, together = false) {
@@ -370,7 +418,18 @@ export class TownLife {
         if (p.wait <= 0) {
           if (this.guest === p) this.guest = undefined
           const next = p[phase]
-          const goal = p.goal === next ? (p.turn % 3 === 1 ? p.sunset : p.home) : next
+          let goal = p.goal === next ? (p.turn % 3 === 1 ? p.sunset : p.home) : next
+          // Alternate errands across the three districts. Delay returning
+          // to a busy bay, without affecting player invitations or short walks.
+          const outing = morning[p.name]
+          if (outing && p.turn === 0) goal = p.home
+          if (areaOf(goal) === 'bay' && this.residents.filter((q) => areaOf(q.goal) === 'bay').length >= 14) {
+            if (p.area !== 'bay') {
+              p.wait = 3 + (p.id % 5)
+              continue
+            }
+            if (outing && goal !== p.home) goal = outing
+          }
           p.turn++
           if (!this.send(p, goal === p.goal ? p.home : goal)) p.wait = 3
         }

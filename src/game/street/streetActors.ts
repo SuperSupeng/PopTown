@@ -4,7 +4,7 @@ import type { Point } from '../../packs/walk-map'
 import type { TownLife } from '../townLife'
 
 export type Context = CanvasRenderingContext2D
-export type Player = Point & { facing: Facing; step: number }
+export type Player = Point & { facing: Facing; step: number; lift?: number }
 export type StreetPainter = (
   ctx: Context,
   me: TownActor,
@@ -40,17 +40,18 @@ export function actor(
   frame: number,
   scale: number,
   flip = false,
+  lift = 0,
 ) {
   const cx = [150, 426, 701, 976][frame]
   const baseline = [258, 535, 812, 1093, 1372][row]
   ctx.save()
-  ctx.translate(Math.round(x), Math.round(y))
+  ctx.translate(x, y)
   ctx.scale(flip ? -scale : scale, scale)
   ctx.fillStyle = '#371c46a1'
   ctx.beginPath()
   ctx.ellipse(-18, -8, 78, 15, 0.06, 0, Math.PI * 2)
   ctx.fill()
-  ctx.drawImage(art.cast, cx - 126, baseline - 255, 252, 266, -126, -255, 252, 266)
+  ctx.drawImage(art.cast, cx - 126, baseline - 255, 252, 266, -126, -255 - lift * 4, 252, 266)
   ctx.restore()
 }
 
@@ -61,12 +62,13 @@ export function drawPlayer(ctx: Context, art: { cast: HTMLImageElement }, p: Pla
   const avatar = me.avatar !== 'hacker_lime' && accessory('avatar_' + me.avatar)
   const row = facing === 'down' ? 1 : facing === 'up' ? 2 : 0
   const side = facing === 'left' ? -1 : 1
-  const bob = step % 2 ? -3 : 0
+  const lift = p.lift ?? step % 2
+  const bob = -3 * lift
   if (avatar) {
     const dir = ['down', 'left', 'right', 'up'].indexOf(facing)
-    ctx.drawImage(avatar, step * 32, dir * 48, 32, 48, x - 44, y - 122, 88, 132)
+    ctx.drawImage(avatar, step * 32, dir * 48, 32, 48, x - 44, y - 122 + ((step % 2) - lift) * 2.75, 88, 132)
   } else {
-    actor(ctx, art, x, y, row, step, 0.49, side < 0)
+    actor(ctx, art, x, y, row, step, 0.49, side < 0, lift)
   }
   if (hat) ctx.drawImage(hat, x - 39, y - 138 + bob, 78, 78)
   if (hand) ctx.drawImage(hand, x + side * 26 - 23, y - 66 + bob, 46, 46)

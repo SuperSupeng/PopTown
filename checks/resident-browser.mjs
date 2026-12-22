@@ -64,6 +64,44 @@ try {
     assert.ok(await page.locator('.west-tools').evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
     return page
   }
+  // Exercise the actual canvas and observe the public minimap marker.
+  for (const [width, height] of [
+    [1280, 720],
+    [390, 844],
+  ]) {
+    const walk = await device(width, height)
+    const errors = []
+    walk.on('pageerror', (err) => errors.push(err.name))
+    await button(walk, '收起提示').click()
+    await walk.locator('.west-loading').waitFor({ state: 'hidden' })
+    const canvas = walk.locator('main.west canvas')
+    await canvas.waitFor()
+    const pin = walk.locator('.west-map span')
+    const start = await pin.evaluate((node) => parseFloat(node.style.top))
+    assert.ok(start > 70 && start < 73)
+    if (width < 500) {
+      const box = await canvas.boundingBox()
+      await walk.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.64)
+    } else {
+      await walk.keyboard.down('ArrowUp')
+    }
+    await walk.waitForFunction(
+      (y) => parseFloat(document.querySelector('.west-map span').style.top) < y - 5,
+      start,
+    )
+    if (width >= 500) await walk.keyboard.up('ArrowUp')
+    else
+      await walk.waitForFunction(
+        () => Math.abs(parseFloat(document.querySelector('.west-map span').style.top) - 64) < 0.1,
+      )
+    await button(walk, '切换全景与近景').click()
+    await walk.waitForFunction(
+      () => document.querySelector('main.west canvas').getContext('2d').getTransform().a > 1.15,
+    )
+    assert.deepEqual(errors, [])
+    await walk.context().close()
+  }
+  console.log('PASS keyboard walking, mobile tap-to-walk and camera zoom')
   const declined = await browser.newPage({ viewport: { width: 320, height: 640 }, locale: 'zh-CN' })
   const invited = await browser.newPage({ viewport: { width: 360, height: 740 }, locale: 'zh-CN' })
   const requests = []

@@ -58,6 +58,11 @@ export function makePaths({ width, height }: { width: number; height: number }, 
   const COLS = Math.ceil(width / STEP)
   const coords = (id: number) => ({ x: (id % COLS) * STEP, y: Math.floor(id / COLS) * STEP })
   function nearestId(p: Point) {
+    // Most starts and destinations are already on pavement. The closest
+    // lattice point is exact in that case if it is walkable.
+    const col = Math.round(p.x / STEP),
+      row = Math.round(p.y / STEP)
+    if (canWalk(col * STEP, row * STEP)) return row * COLS + col
     let best = -1,
       shortest = Infinity
     for (let y = 0; y < height; y += STEP) {

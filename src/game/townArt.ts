@@ -1,11 +1,19 @@
+import { StreetCrowd } from './street/streetCrowd'
 import { drawFrog } from './street/streetSurprises'
 import { getCupArt } from './keepsakes'
 import type { TimeOfDay } from '../../shared/street'
 import { TOWN_SIZE } from '../packs/harbor-town'
 import { distance, type Point } from '../packs/walk-map'
-import { exits, type Zone } from '../packs/districts'
-import { seated, type Resident, type Neighbor } from './townLife'
-import { drawPlayer, foreground, glimmer, picture, type Context, type StreetPainter } from './street/streetActors'
+import { exits, paths, type Zone } from '../packs/districts'
+import { residentScale, seated, type Resident, type Neighbor } from './townLife'
+import {
+  drawPlayer,
+  foreground,
+  glimmer,
+  picture,
+  type Context,
+  type StreetPainter,
+} from './street/streetActors'
 
 const { width, height } = TOWN_SIZE
 
@@ -122,20 +130,26 @@ const feet = {
 
 function resident(ctx: Context, sheet: HTMLImageElement, p: Resident, t: number) {
   const classic = p.sheet === 'residents'
-  const step = p.route.length ? Math.floor(p.stride / 13) % 4 : 0
-  const frame = classic ? step : seated(p) ? 3 : [0, 1, 0, 2][step]
+  // Column zero in the workshop sheets faces the viewer. Only the two
+  // profile poses belong in the walk cycle. Keep the shadow planted.
+  const walking = p.route.length > 0
+  const gait = p.stride / (classic ? 10 : 14)
+  const frame = !walking ? (seated(p) ? 3 : 0) : classic ? Math.floor(gait) % 4 : 1 + (Math.floor(gait) % 2)
   const foot = feet[p.sheet][p.row]
   const cx = (classic ? [163, 401, 630, 870] : [157, 426, 687, 948])[frame]
-  const bob = step % 2 ? 2 : !step && Math.sin(t * 3 + p.id) > 0.65 ? 1 : 0
+  const bob = walking
+    ? 1.5 * Math.sin((gait * Math.PI) / (classic ? 2 : 1)) ** 2
+    : 0.5 + 0.5 * Math.sin(t * 3 + p.id)
+  const scale = residentScale(p.y)
   ctx.save()
-  ctx.translate(Math.round(p.x), Math.round(p.y))
-  ctx.scale(p.flip ? -1 : 1, 1)
+  ctx.translate(p.x, p.y)
+  ctx.scale(p.flip ? -scale : scale, scale)
   ctx.fillStyle = '#38193477'
   ctx.beginPath()
   ctx.ellipse(-2, -2, 17, 4, 0, 0, Math.PI * 2)
   ctx.fill()
-  if (classic) ctx.drawImage(sheet, cx - 96, foot - 243, 192, 249, -24, -61 - bob, 48, 62 + bob)
-  else ctx.drawImage(sheet, cx - 131, foot - 252, 262, 259, -33, -63 - bob, 66, 65 + bob)
+  if (classic) ctx.drawImage(sheet, cx - 96, foot - 243, 192, 249, -24, -61 - bob, 48, 62)
+  else ctx.drawImage(sheet, cx - 131, foot - 252, 262, 259, -33, -63 - bob, 66, 65)
   // Visitors carry the objects they are using at the counter.
   if (!p.route.length && !seated(p)) {
     const y = -20 - bob
@@ -173,12 +187,25 @@ function resident(ctx: Context, sheet: HTMLImageElement, p: Resident, t: number)
   ctx.restore()
 }
 
-function bubble(ctx: Context, p: Point, line: string, peer = false) {
+type Occupied = { left: number; right: number; top: number; bottom: number }
+function bubble(ctx: Context, p: Point, line: string, occupied: Occupied[], peer = false, priority = false) {
   ctx.save()
   ctx.font = 'bold 16px system-ui,sans-serif'
   const w = Math.ceil(ctx.measureText(line).width / 2) + 11
-  const x = Math.max(w + 3, Math.min(width - w - 3, Math.round(p.x))),
-    y = Math.max(36, Math.round(p.y) - (peer ? 83 : 68))
+  const x = Math.max(w + 3, Math.min(width - w - 3, p.x)),
+    y = Math.max(36, p.y - (peer ? 73 : 67 * residentScale(p.y)))
+  const left = x - w - 4,
+    right = x + w + 4,
+    top = y - 34,
+    bottom = y + 4
+  if (
+    !priority &&
+    occupied.some((b) => left < b.right && right > b.left && top < b.bottom && bottom > b.top)
+  ) {
+    ctx.restore()
+    return
+  }
+  occupied.push({ left, right, top, bottom })
   ctx.fillStyle = '#412539'
   ctx.fillRect(x - w - 2, y - 31, w * 2 + 4, 32)
   ctx.fillRect(x - 5, y, 10, 5)
@@ -275,13 +302,14 @@ const lantern = new Path2D('M675 489L678 432L672 425L673 409L683 393L693 409L690
 
 // Wait for the scene and player only. Resident sheets load on their first
 // appearance and a broken optional sprite cannot block entry to town.
-const sheets:Partial<Record<Resident['sheet'],HTMLImageElement>>={}
-function readySheet(key:Resident['sheet']) {
-  const sheet=sheets[key]??=picture('/assets/town/'+key+'.webp')
+const sheets: Partial<Record<Resident['sheet'], HTMLImageElement>> = {}
+function readySheet(key: Resident['sheet']) {
+  const sheet = (sheets[key] ??= picture('/assets/town/' + key + '.webp'))
   return sheet.complete && sheet.naturalWidth ? sheet : undefined
 }
 const cast = picture('/assets/west/cast.webp')
 export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter> {
+  const crowd = new StreetCrowd(paths[area])
   const followers = new Map<string, Point>()
   let lastFrame = 0
   const scene = picture('/assets/town/' + (area === 'bay' ? 'empty-bay' : area) + '.webp')
@@ -304,11 +332,13 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       ctx.globalAlpha = 1
     } else previous = undefined
     const people = life?.residents.filter((p) => p.area === area) ?? []
-    const peers = [...(life?.neighbors ?? []), ...(life?.agents ?? []), ...(life?.scout ? [life.scout] : [])]
-      .filter((p) => p.area === area)
-      .map((p, i) =>
-        distance(p, player) < 29 ? { ...p, x: p.x + (i % 2 ? -1 : 1) * (36 + Math.floor(i / 2) * 32) } : p,
-      )
+    const peers = crowd.frame(
+      [...(life?.neighbors ?? []), ...(life?.agents ?? []), ...(life?.scout ? [life.scout] : [])].filter(
+        (p) => p.area === area,
+      ),
+      player,
+      performance.now(),
+    )
     life?.surprises.paint(ctx)
     if (area === 'bay')
       ambient(
@@ -347,12 +377,16 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
     const dt = Math.max(0, time - lastFrame)
     lastFrame = time
     const owners = new Set<string>()
-    for (const p of [...people, ...peers, player].sort((a, b) => a.y - b.y)) {
+    const actors = [...people, ...peers, player].sort((a, b) => a.y - b.y)
+    for (const p of actors) {
       ctx.save()
-      if (p !== player && p.y >= player.y && distance(p, player) < 34) ctx.globalAlpha = 0.46
+      if (p !== player && p.y >= player.y) {
+        const separation = Math.hypot((p.x - player.x) / 42, (p.y - player.y) / 60)
+        if (separation < 1) ctx.globalAlpha = 0.35 + 0.65 * separation ** 2
+      }
       if ('sheet' in p) {
-        const sheet=readySheet(p.sheet)
-        if(sheet)resident(ctx,sheet,p,time)
+        const sheet = readySheet(p.sheet)
+        if (sheet) resident(ctx, sheet, p, time)
       } else {
         const peer = p === player ? undefined : (p as Neighbor)
         const extra = peer ?? life?.extras
@@ -370,10 +404,16 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
           drawPet(ctx, old, extra.pet, time, d > 3)
         }
         ctx.translate(p.x, p.y)
-        ctx.scale(0.585, 0.585)
+        const scale = peer ? 0.49 : 0.55
+        ctx.scale(scale, scale)
         const person =
           'avatar' in p
-            ? { ...me, avatar: p.avatar as typeof me.avatar, equippedHandheld: undefined, equippedHat: undefined }
+            ? {
+                ...me,
+                avatar: p.avatar as typeof me.avatar,
+                equippedHandheld: undefined,
+                equippedHat: undefined,
+              }
             : me
         const cup = extra?.cup && getCupArt(extra.cup)
         if (!peer && life?.surprises.frogLeft) drawFrog(ctx, p, time)
@@ -384,7 +424,8 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
             { ...p, x: 0, y: 0 },
             peer?.actor ?? (cup ? { ...person, equippedHandheld: undefined } : person),
           )
-        if (cup) ctx.drawImage(cup, (p.facing === 'left' ? -26 : 26) - 24, -64 - (p.step % 2) * 3, 48, 40)
+        if (cup)
+          ctx.drawImage(cup, (p.facing === 'left' ? -26 : 26) - 24, -64 - (p.lift ?? p.step % 2) * 3, 48, 40)
       }
       ctx.restore()
     }
@@ -400,11 +441,13 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       }
     }
     for (const id of followers.keys()) if (!owners.has(id)) followers.delete(id)
-    for (const p of peers) {
-      const agent = p.actor
-      const line = agent?.bubbleText && (agent.bubbleUntil ?? 0) > Date.now() ? agent.bubbleText.slice(0, 26) : null
-      bubble(ctx, p, line ?? (agent ? '✦ ' : p.end > Date.now() ? '◷ ' : '') + p.name, true)
-    }
+    // Keep nameplates clear of faces and prioritize the local prompt.
+    const occupied = actors.map((p) => ({
+      left: p.x - 17,
+      right: p.x + 17,
+      top: p.y - (p === player ? 65 : 'sheet' in p ? 60 * residentScale(p.y) : 57),
+      bottom: p.y,
+    }))
     if (life?.surprises.notice) {
       const { caught, frogLeft } = life.surprises
       const zh = life.lang === 'zh'
@@ -416,12 +459,22 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
             ? '呱！变成青蛙 18 秒'
             : 'Ribbit! Frog for 18s'
           : (zh ? '彩泡泡 ' : 'Bubble ') + caught + '/3',
+        occupied,
+        true,
         true,
       )
     } else if (life?.focusing && !player.step && area === 'commons' && player.x < 710 && player.y < 410) {
-      bubble(ctx, player, life.lang === 'zh' ? '专注中' : 'Focusing', true)
+      bubble(ctx, player, life.lang === 'zh' ? '专注中' : 'Focusing', occupied, true, true)
     }
-    for (const p of people) if (p.talk > 0 && p.talk <= 2.5 && p.line && readySheet(p.sheet)) bubble(ctx, p, p.line)
+    for (const p of people)
+      if (p.talk > 0 && p.talk <= 2.5 && p.line && readySheet(p.sheet)) bubble(ctx, p, p.line, occupied)
+    for (const p of peers) {
+      const agent = p.actor
+      const line =
+        agent?.bubbleText && (agent.bubbleUntil ?? 0) > Date.now() ? agent.bubbleText.slice(0, 26) : null
+      const name = (agent ? '✦ ' : p.end > Date.now() ? '◷ ' : '') + p.name
+      bubble(ctx, p, (line ?? name) + (p.grouped ? ' +' + p.grouped : ''), occupied, true)
+    }
     if (phase === 'night') {
       ctx.fillStyle = '#1e244f21'
       ctx.fillRect(0, 0, width, height)
