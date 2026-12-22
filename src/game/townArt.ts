@@ -1,10 +1,11 @@
+import { weather, air } from './street/streetWeather'
 import { StreetCrowd } from './street/streetCrowd'
 import { drawFrog } from './street/streetSurprises'
 import { getCupArt } from './keepsakes'
 import type { TimeOfDay } from '../../shared/street'
 import { TOWN_SIZE } from '../packs/harbor-town'
 import { distance, type Point } from '../packs/walk-map'
-import { exits, paths, type Zone } from '../packs/districts'
+import { exits, paths, trailSign, zoneNames, type Zone } from '../packs/districts'
 import { residentScale, seated, type Resident, type Neighbor } from './townLife'
 import {
   drawPlayer,
@@ -20,11 +21,9 @@ const { width, height } = TOWN_SIZE
 // Render the color grade once per lighting change. The window cutouts
 // restore original details beneath the pools of warm lamplight.
 const windows = new Path2D(
-  'M815 107h41v39h-41z M815 205h41v39h-41z M690 243h23v42h-23z M955 243h23v42h-23z ' +
-    'M138 310h93v33h-93z M479 415h93v49h-93z M105 565h60v41h-60z M1231 328h37v24h-37z ' +
-    'M1461 340h104v32h-104z M1177 547h43v52h-43z M1533 686h37v23h-37z ' +
-    'M1395 545L1432 493H1498L1538 545Z M1510 538H1554V545H1510Z ' +
-    'M1383 566h39v25h-39z M1534 567h42v23h-42z M1507 501a14 14 0 1 0 28 0a14 14 0 1 0 -28 0',
+  'M834 125h34v35h-34z M711 248h33v34h-33z M966 248h27v33h-27z ' +
+    'M161 301h65v26h-65z M472 330h73v23h-73z M107 550h45v26h-45z M1261 312h32v28h-32z ' +
+    'M1441 302h26v41h-26z M1531 551h19v34h-19z M1544 671h57v24h-57z M1157 536h35v36h-35z',
 )
 function litTown(scene: HTMLImageElement, phase: TimeOfDay, area: Zone): CanvasImageSource {
   if (phase === 'day') return scene
@@ -50,66 +49,20 @@ function litTown(scene: HTMLImageElement, phase: TimeOfDay, area: Zone): CanvasI
     ctx.restore()
   }
   ctx.globalCompositeOperation = 'screen'
-  const lights =
-    area === 'commons'
-      ? [
-          [448, 284, 350, 172],
-          [1220, 285, 340, 143],
-          [466, 652, 350, 170],
-          [1232, 663, 348, 164],
-          [840, 463, 102],
-        ]
-      : area === 'valley'
-        ? [
-            [851, 331, 286, 160],
-            [267, 469, 252, 95],
-            [1344, 429, 230, 151],
-            [868, 761, 160],
-          ]
-        : [
-            [102, 309, 43],
-            [190, 330, 80],
-            [446, 443, 49],
-            [527, 441, 68],
-            [85, 591, 39],
-            [142, 582, 52],
-            [480, 563, 42],
-            [835, 125, 61],
-            [835, 291, 92],
-            [756, 288, 45],
-            [913, 288, 45],
-            [637, 238, 35],
-            [1033, 239, 37],
-            [684, 411, 45],
-            [982, 408, 47],
-            [727, 743, 42],
-            [935, 743, 42],
-            [831, 718, 48],
-            [1133, 365, 68],
-            [1249, 348, 63],
-            [1186, 566, 72],
-            [1517, 353, 103],
-            [1458, 551, 82],
-            [1521, 501, 34],
-            [1279, 87, 48],
-            [1498, 83, 48],
-            [1382, 42, 62],
-            [208, 791, 87],
-            [1552, 699, 82],
-            [835, 370, 130, 42],
-            [1230, 457, 108, 37],
-            [192, 393, 94, 47],
-            [1472, 635, 128, 46],
-            [445, 502, 105, 40],
-            [832, 819, 162, 39],
-            [837, 476, 167, 104],
-          ]
+  // prettier-ignore
+  const lights = area==='commons'
+    ? [[394,222,240,147],[1313,242,194,115],[457,689,184,104],[1232,686,229,122],[606,676,61],[836,97,75]]
+    :area==='valley'
+      ? [[837,220,192,104],[854,503,68],[1445,323,144,90],[135,418,114],[808,783,122]]
+      :[[192,307,116,86],[523,323,96],[122,557,70],[436,561,66],[851,139,66],[837,287,171,88],
+        [1279,333,89],[1428,304,68],[1187,536,91],[1493,542,112],[838,495,74],[1581,684,110],
+        [724,708,74],[931,708,74],[181,814,113],[1453,107,156,91],[660,428,66],[1368,258,55]]
   for (const [x, y, r, h] of lights) {
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(1, h ? h / r : 1)
     const light = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
-    const color = y === 476 ? '#44d9ff' : x === 1458 ? '#ff75cf' : '#ffac3c'
+    const color = y === 495 ? '#44d9ff' : x === 1493 ? '#ff75cf' : '#ffac3c'
     light.addColorStop(0, color + (h || !night ? '80' : 'de'))
     light.addColorStop(0.5, color + '36')
     light.addColorStop(1, color + '00')
@@ -219,87 +172,20 @@ function bubble(ctx: Context, p: Point, line: string, occupied: Occupied[], peer
   return true
 }
 
-function ambient(ctx: Context, t: number, night: boolean, fishing: boolean, music: boolean) {
-  // Sun glitter, bobber rings, streams under the clock tower.
-  const water = [
-    [766, 910, 1135, 54],
-    [1052, 864, 247, 30],
-    [99, 895, 170, 40],
-    [667, 134, 69, 23],
-    [996, 137, 60, 30],
-    [1286, 214, 53, 10],
-    [370, 193, 85, 12],
-  ]
-  for (let i = 0; i < 60; i++) {
-    const [x, y, w, h] = water[i % water.length]
-    const f = (t * 0.55 + i * 0.2411) % 1
-    ctx.globalAlpha = Math.sin(f * Math.PI) ** 6 * 0.88
-    glimmer(ctx, x + w * (((i * 0.3183) % 1) - 0.5) + f * 10, y + h * (((i * 0.464) % 1) - 0.5), 2 + (i % 4))
-  }
-  const f = (t * 0.6) % 1
-  ctx.globalAlpha = fishing ? 1 - f : 0
-  ctx.beginPath()
-  ctx.ellipse(1228, 845, 8 + f * 22, 3 + f * 7, 0, 0, Math.PI * 2)
-  ctx.strokeStyle = '#e8ffff'
-  ctx.lineWidth = 1.6
-  ctx.stroke()
-  // Two tiers of water. Droplets fall straight down from the lip.
-  for (let i = 0; i < 26; i++) {
-    const f = (t * 1.9 + i * 0.271) % 1
-    const x = 834 + (i % 2 ? 1 : -1) * ((i * 7) % 39)
-    const y = 451 - (x - 834) ** 2 / 220 + f * f * 53
-    ctx.globalAlpha = Math.sin(Math.PI * f) * 0.8
-    ctx.fillStyle = i % 3 ? '#e4ffff' : '#54e6ff'
-    ctx.fillRect(x, y, 2, 3 + 5 * f)
-  }
-  for (let i = 0; i < 20; i++) {
-    const f = (t * 0.103 + i * 0.527) % 1
-    const x = (i % 2 ? 217 : 250) + ((i * 41) % 139) - f * 98 + Math.sin(9 * f + i) * 17
-    const y = (i % 2 ? 61 : 420) + f * (115 + (i % 8) * 12)
-    ctx.globalAlpha = Math.min(1, 3 * Math.sin(f * Math.PI))
-    ctx.fillStyle = '#ff91b4'
-    ctx.fillRect(x, y, 4, 3)
-    ctx.fillStyle = '#ffdeea'
-    ctx.fillRect(x + 1, y - 1, 4, 2)
-  }
-  for (let i = 0; i < 12; i++) {
-    const f = (t * 0.78 + i * 0.379) % 1
-    ctx.globalAlpha = 1 - f
-    ctx.fillStyle = i % 3 ? '#fff36d' : '#ff6d1f'
-    ctx.fillRect(203 + Math.sin(i + f * 9) * 11, 797 - f * 47, 3, 4)
-  }
-  for (let i = 0; music && i < 3; i++) {
-    const f = (t * 0.42 + i / 3) % 1
-    const x = Math.round(1385 + Math.sin(f * 7 + i) * 19),
-      y = Math.round(91 - f * 58)
-    ctx.globalAlpha = Math.sin(f * Math.PI)
-    ctx.fillStyle = '#fff5bc'
-    ctx.fillRect(x, y, 6, 4)
-    ctx.fillRect(x + 4, y - 8, 2, 10)
-    ctx.fillRect(x + 6, y - 8, 4, 3)
-  }
-  if (night) {
-    const f = Math.sin(t * 1.24)
-    ctx.globalAlpha = 0.13
-    ctx.fillStyle = '#ffef9d'
-    ctx.beginPath()
-    ctx.moveTo(1552, 698)
-    ctx.lineTo(1552 + f * 240, 853)
-    ctx.lineTo(1552 + f * 308 - 46, 899)
-    ctx.closePath()
-    ctx.fill()
-  }
-  ctx.globalAlpha = 1
-}
-
+// Foreground silhouettes are drawn again only when a walker passes behind.
 const arch = new Path2D(
-  'M743 731 L742 697 L755 677 L766 702 L810 690 L832 678 L852 691 L900 702 L911 678 L924 719 L922 808 L896 808 L895 734 L868 752 L855 732 L832 745 L811 732 L794 753 L772 733 L772 810 L742 810 Z',
+  'M716 674L741 652L766 656L824 652L898 658L939 664L941 725L921 724L920 809H884V715L866 695L833 710L775 695L762 709V809H735V722L708 719Z',
 )
-const cherry = new Path2D('M214 463 L241 417 L301 380 L370 406 L385 463 L319 492 L256 490 Z')
-const tileRoof = new Path2D('M1091 545 L1143 450 L1188 486 L1267 489 L1285 543 Z')
-const gumball = new Path2D('M443 569 Q432 522 479 515 Q523 514 514 572 Z')
-const cameraRoof = new Path2D('M46 546L56 512H82V492H148V512H173L187 546V555H47Z')
-const lantern = new Path2D('M675 489L678 432L672 425L673 409L683 393L693 409L690 425L683 432L687 489Z')
+const cherry = new Path2D(
+  'M121 466L159 422L217 395L269 389L322 400L375 421L423 469L397 503L356 517L315 513L282 538L261 573L232 584L255 524L209 509L180 512Z',
+)
+const oak = new Path2D(
+  'M802 332L847 277L839 248L883 190L929 196L970 153L1027 174L1068 210L1113 279L1167 296L1193 354L1125 377L1070 364L1000 373L992 427L954 441L959 366L900 375L864 355Z',
+)
+const sign = new Path2D('M957 412L967 398L1057 405L1061 418L1053 500L956 492Z')
+const lantern = new Path2D(
+  'M633 536V395L618 379L635 374L639 363L650 374L672 380L669 424L659 433L649 396L647 535Z',
+)
 
 // Wait for the scene and player only. Resident sheets load on their first
 // appearance and a broken optional sprite cannot block entry to town.
@@ -313,7 +199,7 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
   const crowd = new StreetCrowd(paths[area])
   const followers = new Map<string, Point>()
   let lastFrame = 0
-  const scene = picture('/assets/town/' + (area === 'bay' ? 'empty-bay' : area) + '.webp')
+  const scene = picture('/assets/town/' + area + '-walk.webp')
   await Promise.all([scene, cast].map((img) => img.decode()))
   let lighting: TimeOfDay = 'day',
     layer: CanvasImageSource = scene
@@ -326,7 +212,7 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       layer = litTown(scene, phase, area)
       lighting = phase
     }
-    ctx.drawImage(layer, 0, 0, width + 1, height)
+    ctx.drawImage(layer, 0, 0, width, height)
     if (previous && time - fadeStart < 0.75 && time > 0) {
       ctx.globalAlpha = 1 - (time - fadeStart) / 0.75
       ctx.drawImage(previous, 0, 0)
@@ -340,30 +226,38 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       player,
       performance.now(),
     )
+    weather(ctx, area, time, phase)
     life?.surprises.paint(ctx)
-    if (area === 'bay')
-      ambient(
-        ctx,
-        time,
-        phase === 'night',
-        people.some((p) => p.name === 'Kai' && seated(p)),
-        people.some((p) => p.name === 'Leo' && seated(p)),
-      )
-    else
-      for (let i = 0; i < 22; i++) {
-        ctx.globalAlpha = 0.55 * Math.sin(i * 4 + time) ** 4
-        glimmer(ctx, (i * 541 + time * 8) % width, 630 + ((i * 157) % 300) + Math.sin(i + time) * 12, 3)
-      }
-    ctx.globalAlpha = 1
-    for (const point of Object.values(exits[area])) {
+    for (const [key, point] of Object.entries(exits[area])) {
       const x = point.x,
-        y = point.y - 9 + Math.round(3 * Math.sin(time * 3))
-      ctx.fillStyle = '#42283b'
-      ctx.fillRect(x - 11, y - 10, 22, 9)
-      ctx.fillRect(x - 6, y - 1, 12, 6)
-      ctx.fillStyle = '#ffdf8c'
-      ctx.fillRect(x - 9, y - 8, 18, 5)
-      ctx.fillRect(x - 4, y - 3, 8, 6)
+        y = point.y
+      const text = zoneNames[key as Zone][life?.lang ?? 'zh']
+      const dir = y > 750 ? 1 : -1
+      ctx.save()
+      const { x: sx, y: sy } = trailSign(point)
+      ctx.font = 'bold 15px system-ui,sans-serif'
+      const w = ctx.measureText(text).width / 2 + 18
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#36251ee8'
+      ctx.fillRect(sx - w, sy - 19, 2 * w, 28)
+      ctx.fillStyle = '#ffdfa3'
+      ctx.fillText(text, sx, sy)
+      ctx.fillStyle = '#fff3b8'
+      ctx.strokeStyle = '#513824'
+      ctx.lineWidth = 2
+      ctx.translate(x, y + dir * 3 * Math.sin(time * 3))
+      ctx.scale(1, dir)
+      ctx.beginPath()
+      ctx.moveTo(-12, -6)
+      ctx.lineTo(0, 4)
+      ctx.lineTo(12, -6)
+      ctx.lineTo(12, 1)
+      ctx.lineTo(0, 12)
+      ctx.lineTo(-12, 1)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.restore()
     }
     if (target) {
       ctx.beginPath()
@@ -430,17 +324,17 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       }
       ctx.restore()
     }
-    if (area === 'bay') {
-      if ([player, ...people, ...peers].some((p) => p.y > 672 && p.y < 824 && p.x > 702 && p.x < 964))
-        foreground(ctx, layer, arch, player.y < 793 ? 0.72 : 1)
-      if (player.y < 483 && player.x > 169 && player.x < 417) foreground(ctx, layer, cherry, 0.68)
-      if (player.y < 497 && player.x > 1060 && player.x < 1329) foreground(ctx, layer, tileRoof, 0.85)
-      if (player.y < 574 && player.x > 413 && player.x < 556) foreground(ctx, layer, gumball, 0.84)
-      if (player.y < 556 && player.x < 214) foreground(ctx, layer, cameraRoof, 0.78)
-      if (player.y < 490 || people.some((p) => Math.abs(p.x - 681) < 28 && p.y < 489)) {
-        foreground(ctx, layer, lantern, 0.93)
-      }
+    const behind = (x: number, y: number, w: number, h: number, path: Path2D) => {
+      const overlaps = (p: Point) => Math.abs(p.x - x) < w && p.y > y - h && p.y < y
+      if (actors.some(overlaps)) foreground(ctx, layer, path, overlaps(player) ? 0.45 : 1)
     }
+    if (area === 'bay') {
+      behind(828, 806, 129, 168, arch)
+      behind(270, 577, 154, 176, cherry)
+      behind(1010, 498, 64, 97, sign)
+      behind(643, 535, 28, 151, lantern)
+    } else if (area === 'commons') behind(982, 437, 188, 264, oak)
+    air(ctx, area, time, phase)
     for (const id of followers.keys()) if (!owners.has(id)) followers.delete(id)
     // Keep nameplates clear of faces and prioritize the local prompt.
     const occupied = actors.map((p) => ({

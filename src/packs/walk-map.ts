@@ -1,14 +1,15 @@
 export type Point = { x: number; y: number }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-export function makePaths({ width, height }: { width: number; height: number }, ground: number[][]) {
+export function makePaths({ width, height }: { width: number; height: number }, ground: number[][], blocked: number[][] = []) {
   // Precompute once, including the margins beside narrow passages. Both
   // keyboard motion and click routing consult the same one-pixel walk mask.
 
   let mask: Uint8Array | undefined
   function buildMask() {
     const result = new Uint8Array(width * height)
-    for (const points of ground) {
+    for (const points of [...ground, ...blocked]) {
+      const fill = blocked.includes(points) ? 0 : 1
       for (let y = 0; y < height; y++) {
         const hits: number[] = []
         for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
@@ -20,7 +21,7 @@ export function makePaths({ width, height }: { width: number; height: number }, 
         }
         hits.sort((a, b) => a - b)
         for (let i = 0; i < hits.length; i += 2) {
-          result.fill(1, y * width + Math.ceil(hits[i]), y * width + Math.ceil(hits[i + 1]))
+          result.fill(fill, y * width + Math.ceil(hits[i]), y * width + Math.ceil(hits[i + 1]))
         }
       }
     }

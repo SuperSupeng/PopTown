@@ -221,3 +221,21 @@
 @media(max-height:465px) {
   .west .arrival-card { top: calc(var(--y) + 60px); max-width: min(315px,52vw); max-height: calc(100% - var(--y) - 136px); padding:10px; }
 }
+
+.town .west-map::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: var(--map-left);
+  top: var(--map-top);
+  width: var(--map-width);
+  height: var(--map-height);
+  box-sizing: border-box;
+  border: 1px solid #fff8d6;
+  box-shadow: 0 0 0 1px #291e296e;
+  background: #ffeaa61c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .town canvas[data-ready=ready] { animation: walk-in .38s ease-out; }
+  @keyframes walk-in { from { opacity: .15; } to { opacity: 1; } }
+}

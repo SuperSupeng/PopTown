@@ -46,7 +46,7 @@ for (const area of ['town', 'west']) {
     }
     const size = statSync(dest).size
     packed += size
-    if (['cast.webp', 'empty-bay.webp'].includes(file)) opening += size
+    if (['cast.webp', 'bay-walk.webp'].includes(file)) opening += size
   }
 }
 console.log('Scenes ' + total + ' → ' + packed + ' bytes. Bay and player ' + opening + ' bytes.')

@@ -1,7 +1,16 @@
 import type { Facing, LocalizedText, TimeOfDay, TownSpotId } from '../../../shared/street'
 import { TOWN_ARRIVAL, TOWN_SIZE, TOWN_STOPS, hitTown, townPaths } from '../../packs/harbor-town'
 import { ARRIVAL, WEST_SIZE, WEST_STOPS, hitWest, westPaths } from '../../packs/west-street'
-import { campusSize, exits, hitRoom, paths, rooms, zoneNames, type Zone } from '../../packs/districts'
+import {
+  campusSize,
+  exits,
+  hitRoom,
+  paths,
+  rooms,
+  trailSign,
+  zoneNames,
+  type Zone,
+} from '../../packs/districts'
 import { distance, type Point } from '../../packs/walk-map'
 import type { StreetPainter } from './streetActors'
 
@@ -72,7 +81,7 @@ export const panorama: StreetMap = {
   stride: 18,
   tourSpeed: 148,
   pause: 1.7,
-  thumbnail: '/assets/town/empty-bay.webp',
+  thumbnail: '/assets/town/bay-walk.webp',
   tour: [
     [TOWN_STOPS.gacha, 'day', 'left'],
     [TOWN_STOPS.photo, 'day', 'up'],
@@ -114,11 +123,16 @@ function district(area: Zone): StreetMap {
     tour,
     size: area === 'bay' ? TOWN_SIZE : campusSize,
     arrival: area === 'bay' ? TOWN_ARRIVAL : area === 'commons' ? { x: 836, y: 482 } : { x: 836, y: 690 },
-    thumbnail: area === 'bay' ? panorama.thumbnail : '/assets/town/' + area + '.webp',
+    thumbnail: '/assets/town/' + area + '-walk.webp',
     hit(point) {
       return (
-        Object.keys(gates).find((k) => distance(gates[k], point) < 32) ??
-        (area === 'bay' ? hitTown(point) : hitRoom(area, point))
+        Object.keys(gates).find((k) => {
+          const sign = trailSign(gates[k])
+          return (
+            distance(gates[k], point) < 32 ||
+            (Math.abs(point.x - sign.x) < 62 && Math.abs(point.y - sign.y + 5) < 17)
+          )
+        }) ?? (area === 'bay' ? hitTown(point) : hitRoom(area, point))
       )
     },
     async load() {

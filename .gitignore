@@ -43,3 +43,6 @@ release/
 /public/cup/hands/vendor/vision_wasm_internal.wasm
 /public/cup/hands/vendor/hand_landmarker.task
 /public/cup/hands/vendor/pose_landmarker_lite.task
+
+# Local scene drafts, only reviewed game assets ship
+/generated_images/

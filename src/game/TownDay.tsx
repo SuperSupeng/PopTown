@@ -1,3 +1,4 @@
+import { desks } from '../packs/neighborhoods'
 import { planGrace, type BoardPlan } from './boardPlans'
 import { useScout } from './useTownScout'
 import { focusStarted, focusEnded, restoreTimer, persistTimer } from './trails/deskMemory'
@@ -33,7 +34,7 @@ const trips = stops
 const chapters:[Destination[],string,string,string,string][]=[
   [['office'],'窗边有个空位','A desk by the creek','在共享办公室完成一轮专注，或和朋友同步收工。','Complete a focus session at the studio.'],
   [['coffee','tea'],'店主的招待','A little break','冲一杯咖啡、点一杯杯底来信，或在茶屋泡一杯茶。','Order or brew coffee, or steep some tea.'],
-  [['diner'],'楼下的香味','Something smells good','到食堂吃完一份热饭，或做好便当私藏、接力。','Finish a meal or pack a bento to send on.'],
+  [['diner'],'食堂的香味','Something smells good','到食堂吃完一份热饭，或做好便当私藏、接力。','Finish a meal or pack a bento to send on.'],
   [['library'],'夹在书里的信','Between the pages','去图书馆读完一篇海湾故事。','Finish a story in the library.'],
   [['zen','yoga','gym'],'往山里走','Into the hills','沿竹林小径，跟着做完一组喜欢的练习。','Finish a session in the valley.'],
   [['games'],'下班后见','After hours','翻出一对牌、掷故事骰子，或和朋友一起盲画怪兽。','Match two cards, roll story dice or draw a monster.'],
@@ -92,12 +93,6 @@ const when = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 const pieces = ['🍓', '🍋', '🌿', '🍄', '🍑', '🌸', '🌙', '⭐']
 const zones = Object.keys(zoneNames) as Zone[]
-const desks = [
-  { x: 304, y: 349 },
-  { x: 470, y: 349 },
-  { x: 514, y: 349 },
-  { x: 672, y: 349 },
-]
 const diaryFor = (time: number) => 'poptown.bay.diary.' + space + '.' + new Date(time).toDateString()
 function progress(diaryKey: string): Destination[] {
   try {
@@ -424,6 +419,9 @@ export default function TownDay({
           accentHex="#ffbe75"
         >
           <div className="day-body">
+            {active && rooms[active].area === 'commons' && (
+              <div className={'day-interior day-interior-' + active} aria-hidden />
+            )}
             {panel === 'letter' && (
               <>
                 <div className="day-paper">
@@ -437,7 +435,7 @@ export default function TownDay({
                   <p>
                     {next
                       ? l(
-                          '早班船刚走。我把钥匙放在溪畔工坊，楼上有张空桌。忙完去楼下吃饭吧，天黑后我们在海边生火。',
+                          '早班船刚走。我把钥匙放在溪畔工坊，窗边有张空桌。忙完去街对面吃饭吧，天黑后我们在海边生火。',
                           'The ferry just left. Your key is on the upstairs desk at the Commons. Eat downstairs when you’re done. Meet us by the fire tonight.',
                         )
                       : l(

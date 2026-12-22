@@ -1,3 +1,4 @@
+import { follow, streetZoom } from './streetCamera'
 import { drawDisplays, pieceAt } from './streetShowcase'
 import type { TimeOfDay, TownActor } from '../../../shared/street'
 import { distance, type Point } from '../../packs/walk-map'
@@ -38,8 +39,11 @@ export function mountStreet(
 ) {
   const { stops, paths, tour, size, arrival } = map
   const { canWalk, route: plan } = paths
-  let zoom = 1,
-    desiredZoom = 1
+  const closeZoom = () => (map.area ? streetZoom(canvas.clientWidth, canvas.clientHeight) : 1.7)
+  let zoom = map.area ? closeZoom() : 1,
+    desiredZoom = zoom
+  let crossing = false
+  const gates = Object.keys(stops).filter((k) => stops[k].to)
   const ctx = canvas.getContext('2d', { alpha: false })!
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const player: Player = { ...arrival, facing: 'right', step: 0 }
@@ -59,25 +63,36 @@ export function mountStreet(
     raf = 0,
     disposed = false
 
+  let lastView: { left: number; top: number; w: number; h: number } | undefined
   function camera(dt?: number) {
-    // Keep the original full composition on a wide display. Follow only
-    // where the viewport crops the art, leaving room to see ahead.
-    const { width, height } = size
-    scale = zoom * Math.max(canvas.width / width, canvas.height / height)
-    const w = canvas.width / scale,
-      h = canvas.height / scale
-    const targetX = clamp((width - w) / 2, player.x - w * 0.6, player.x - w * 0.4)
-    const targetY = clamp((height - h) / 2, player.y - h * 0.72, player.y - h * 0.34)
-    // Follow the edges of the dead zone gently. Zoom already has its own easing.
+    const view = follow(player, size, canvas, zoom)
+    scale = view.scale
     const blend =
       dt === undefined || reduceMotion.matches || zoom !== desiredZoom ? 1 : 1 - Math.exp(-16 * dt)
-    left = clamp(left + (targetX - left) * blend, 0, Math.max(0, width - w))
-    top = clamp(top + (targetY - top) * blend, 0, Math.max(0, height - h))
+    left = clamp(left + (view.left - left) * blend, 0, Math.max(0, size.width - view.w))
+    top = clamp(top + (view.top - top) * blend, 0, Math.max(0, size.height - view.h))
+    if (
+      map.area &&
+      mapPin.parentElement &&
+      (!lastView ||
+        Math.abs(lastView.left - left) > 0.1 ||
+        Math.abs(lastView.top - top) > 0.1 ||
+        lastView.w !== view.w ||
+        lastView.h !== view.h)
+    ) {
+      lastView = { left, top, w: view.w, h: view.h }
+      const marker = mapPin.parentElement.style
+      marker.setProperty('--map-left', (left / size.width) * 100 + '%')
+      marker.setProperty('--map-top', (top / size.height) * 100 + '%')
+      marker.setProperty('--map-width', (view.w / size.width) * 100 + '%')
+      marker.setProperty('--map-height', (view.h / size.height) * 100 + '%')
+    }
   }
 
   function resize() {
     const density = Math.min(window.devicePixelRatio, 2, 2600 / canvas.clientWidth)
     if (!canvas.clientWidth || !canvas.clientHeight) return
+    if (map.area && desiredZoom > 1.05) zoom = desiredZoom = closeZoom()
     canvas.width = Math.round(canvas.clientWidth * density)
     canvas.height = Math.round(canvas.clientHeight * density)
     ctx.imageSmoothingQuality = 'medium'
@@ -182,7 +197,7 @@ export function mountStreet(
   }
 
   function click(e: PointerEvent) {
-    if (state().paused || e.button !== 0 || !e.isPrimary) return
+    if (crossing || state().paused || e.button !== 0 || !e.isPrimary) return
     canvas.focus({ preventScroll: true })
     select(world(e))
   }
@@ -226,6 +241,7 @@ export function mountStreet(
 
   function move(dt: number) {
     const start = { x: player.x, y: player.y }
+    if (crossing) return
     advanceTour(dt)
     let budget = dt * (leg < 0 ? map.speed : map.tourSpeed)
     if (pressed.size) {
@@ -279,6 +295,11 @@ export function mountStreet(
     } else {
       travel = player.step = player.lift = 0
     }
+    // Crossing a marked trail by foot and clicking its sign use one action.
+    // Passing near one on a tour or during a guided errand must not interrupt it.
+    if (leg < 0 && !pending && moved > 0 && (pressed.size || !route.length)) {
+      pending = gates.find((key) => distance(stops[key], player) < 24)
+    }
     if (!route.length && pending) {
       const action = pending
       pending = undefined
@@ -287,6 +308,7 @@ export function mountStreet(
       const arrived = onArrival
       onArrival = undefined
       guided = false
+      if (stops[action].to) crossing = true
       if (arrived) arrived()
       else state().enter(action)
     }
@@ -332,6 +354,7 @@ export function mountStreet(
           life.update(dt, timeOfDay)
         }
         if (!reduceMotion.matches) time += dt
+        else time = 0
         zoom += (desiredZoom - zoom) * (reduceMotion.matches ? 1 : 1 - Math.exp(-12 * dt))
         if (Math.abs(zoom - desiredZoom) < 0.001) zoom = desiredZoom
         camera(dt)
@@ -357,7 +380,7 @@ export function mountStreet(
 
   return {
     visit,
-    toggleZoom: () => setZoom(desiredZoom > 1.05 ? 1 : 1.7),
+    toggleZoom: () => setZoom(desiredZoom > 1.05 ? 1 : closeZoom()),
     select,
     startTour,
     destroy() {

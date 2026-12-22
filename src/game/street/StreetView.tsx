@@ -15,6 +15,7 @@ import type { Lang, TimeOfDay, TownActor, TownSpotId } from '../../../shared/str
 import { TOWN_SPOTS } from '../../packs/main-street'
 import {
   allStops,
+  entrance,
   areaOf,
   rooms,
   zoneNames,
@@ -145,6 +146,7 @@ export default function StreetView({
   const venue = cupSite || trailSite
   const arrivalAction = useRef<(() => void) | undefined>(undefined)
   const spawn = useRef(landing)
+  const previousArea = useRef<Zone | undefined>(undefined)
   useEffect(() => {
     if (!modalOpen) setShop(undefined)
   }, [modalOpen])
@@ -159,7 +161,7 @@ export default function StreetView({
   }, [town])
   const pending = useRef<string | undefined>(entry)
   const autoTour = useRef(new URLSearchParams(window.location.search).get('tour') === '1')
-  function jump(zone: Zone, key?: string, arrived?: () => void) {
+  function jump(zone: Zone, key?: string, arrived?: () => void, from?: Zone) {
     setMenu(false)
     setPanel(undefined)
     arrivalAction.current = arrived
@@ -167,6 +169,7 @@ export default function StreetView({
       if (key) visit(key, arrived)
       return
     }
+    previousArea.current = from
     spawn.current = undefined
     autoTour.current = false
     setHint(undefined)
@@ -230,7 +233,7 @@ export default function StreetView({
     onPerson: (person) => setPanel({ person }),
     enter(key) {
       const stop = map.stops[key]
-      if (stop.to) return jump(stop.to)
+      if (stop.to) return jump(stop.to, undefined, undefined, area)
       if (town) stamp(key)
       if (town && key in rooms) return setPanel(key as RoomKey)
       if (town && isSite(key) && (stop.shop || stop.spot || key === 'hall')) setShop(key)
@@ -250,8 +253,10 @@ export default function StreetView({
       setStatus(next)
       if (next === 'ready' && key) stamp(key)
     }
+    const from = previousArea.current
+    const arrival = key ? map.stops[key] : from && map.area ? entrance(map.area, from) : map.arrival
     const scene = mountStreet(
-      key ? { ...map, arrival: map.stops[key] } : map,
+      { ...map, arrival },
       canvas.current!,
       mapPin.current!,
       () => latest.current,
@@ -292,11 +297,13 @@ export default function StreetView({
   const back = t(lang, '前往公共主街', 'Visit public Main Street')
   const phase = t(lang, '切换时段', 'Change time of day')
   const bag = t(lang, '打开背包', 'Open pocket')
-  const instructions = t(
-    lang,
-    '点击地面行走，点击店铺自动走到门口。也可以用方向键或 WASD 移动，按 E 互动。',
-    'Tap to walk or choose a shop to walk in. Move with WASD or arrows and press E to interact.',
-  )
+  const instructions =
+    (town ? t(lang, '走到路牌就能换街区。', 'Walk to a trail sign to cross districts. ') : '') +
+    t(
+      lang,
+      '点击地面行走，点击店铺自动走到门口。也可以用方向键或 WASD 移动，按 E 互动。',
+      'Tap to walk or choose a shop to walk in. Move with WASD or arrows and press E to interact.',
+    )
 
   return (
     <>
@@ -306,7 +313,13 @@ export default function StreetView({
           if (e.key === 'Escape') setMenu(false)
         }}
       >
-        <canvas tabIndex={0} ref={canvas} aria-label={name + ' · ' + instructions} />
+        <canvas
+          data-area={area}
+          data-ready={status}
+          tabIndex={0}
+          ref={canvas}
+          aria-label={name + ' · ' + instructions}
+        />
         {status !== 'ready' && (
           <div className="west-loading" role="status">
             {status === 'loading' ? (

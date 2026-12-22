@@ -179,6 +179,17 @@
 [aria-current] .day-pixel {
   background: #673e42;
 }
+.day-interior {
+  width: 100%;
+  aspect-ratio: 3.45;
+  max-height: 148px;
+  border-radius: 10px;
+  background: #c8a875 url('/assets/town/commons.webp') no-repeat 17% 23% / 295% auto;
+  box-shadow: inset 0 0 0 2px #6c3b3159;
+}
+.day-interior-library { background-position: 84% 23%; }
+.day-interior-diner { background-position: 17% 73%; }
+.day-interior-games { background-position: 84% 73%; }
 .day-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

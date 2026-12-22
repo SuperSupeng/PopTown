@@ -258,7 +258,7 @@ export function label(key: Destination, lang: Lang) {
 export function scene(key: Destination) {
   const { x, y } = allStops[key],
     zone = areaOf(key)
-  return { url: '/assets/town/' + (zone === 'bay' ? 'empty-bay' : zone) + '.webp', x, y }
+  return { url: '/assets/town/' + zone + '-walk.webp', x, y }
 }
 export function landscape(key: Destination) {
   const { url, x, y } = scene(key)

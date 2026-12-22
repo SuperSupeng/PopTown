@@ -78,30 +78,69 @@ try {
     await canvas.waitFor()
     const pin = walk.locator('.west-map span')
     const start = await pin.evaluate((node) => parseFloat(node.style.top))
-    assert.ok(start > 70 && start < 73)
+    assert.ok(start > 80 && start < 83)
+    const shot = () =>
+      canvas.evaluate((node) => {
+        const { a, e, f } = node.getContext('2d').getTransform()
+        return { a, e, f, w: node.width / a, h: node.height / a }
+      })
+    const before = await shot()
+    assert.ok(before.w < 1100 && before.h < 730)
+    // Sample the harbor water while the avatar and camera are stationary.
+    const movingWater = await canvas.evaluate(async (node) => {
+      const ctx = node.getContext('2d')
+      const { a, e, f } = ctx.getTransform()
+      const sample = () => ctx.getImageData(740 * a + e, 895 * a + f, 190 * a, 42 * a).data
+      const pixels = sample()
+      for (let n = 0; n < 12; n++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        if (sample().some((v, i) => Math.abs(pixels[i] - v) > 12)) return true
+      }
+      return false
+    })
+    assert.ok(movingWater, 'the water should move while standing still')
     if (width < 500) {
       const box = await canvas.boundingBox()
-      await walk.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.64)
+      await walk.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.51)
+      const target = ((941 - before.h * 0.49) * 100) / 941
+      await walk.waitForFunction(
+        (y) => Math.abs(parseFloat(document.querySelector('.west-map span').style.top) - y) < 0.4,
+        target,
+      )
     } else {
       await walk.keyboard.down('ArrowUp')
-    }
-    await walk.waitForFunction(
-      (y) => parseFloat(document.querySelector('.west-map span').style.top) < y - 5,
-      start,
-    )
-    if (width >= 500) await walk.keyboard.up('ArrowUp')
-    else
       await walk.waitForFunction(
-        () => Math.abs(parseFloat(document.querySelector('.west-map span').style.top) - 64) < 0.1,
+        (y) => parseFloat(document.querySelector('.west-map span').style.top) < y - 10,
+        start,
       )
+      await walk.keyboard.up('ArrowUp')
+      assert.ok((await shot()).f > before.f + 8)
+    }
     await button(walk, '切换全景与近景').click()
     await walk.waitForFunction(
-      () => document.querySelector('main.west canvas').getContext('2d').getTransform().a > 1.15,
+      (a) => document.querySelector('main.west canvas').getContext('2d').getTransform().a < a * 0.84,
+      before.a,
     )
+    if (width >= 500) {
+      const ready = (zone) =>
+        walk.locator('main.west canvas[data-ready=ready][data-area=' + zone + ']').waitFor()
+      await button(walk, '工坊').click()
+      await ready('commons')
+      await walk.keyboard.down('ArrowUp')
+      await ready('valley')
+      await walk.keyboard.up('ArrowUp')
+      assert.ok(await pin.evaluate((n) => parseFloat(n.style.top) > 69))
+      await walk.keyboard.down('ArrowDown')
+      await ready('commons')
+      await walk.keyboard.up('ArrowDown')
+      assert.ok(await pin.evaluate((n) => parseFloat(n.style.top) < 35))
+    }
     assert.deepEqual(errors, [])
     await walk.context().close()
   }
-  console.log('PASS keyboard walking, mobile tap-to-walk and camera zoom')
+  console.log(
+    'PASS animated harbor, keyboard walking, mobile tap-to-walk, camera tracking, zoom and two-way district transitions',
+  )
   const declined = await browser.newPage({ viewport: { width: 320, height: 640 }, locale: 'zh-CN' })
   const invited = await browser.newPage({ viewport: { width: 360, height: 740 }, locale: 'zh-CN' })
   const requests = []
