@@ -13,17 +13,25 @@ const sections = {
   creations: 'SELECT caption,cells,created,alias,vote FROM artifacts WHERE owner=? ORDER BY rowid',
   home: 'SELECT title,theme,visible,updated FROM houses WHERE owner=?',
   interests: 'SELECT mode,alias,interests,hours,pace FROM meet_profiles WHERE person=?',
-  chats: 'SELECT body,site,createdAt FROM meet_chat WHERE sender IN (SELECT id FROM meet_profiles WHERE person=?) ORDER BY rowid',
+  chats:
+    'SELECT body,site,createdAt FROM meet_chat WHERE sender IN (SELECT id FROM meet_profiles WHERE person=?) ORDER BY rowid',
   drift: 'SELECT room,work,created,hidden FROM harbor_works WHERE owner=? ORDER BY rowid',
 }
 export function exportRoom(db, owner, cursor = {}) {
   const names = Object.keys(sections)
   const { section = 0, offset = 0 } = cursor || {}
-  check(Number.isSafeInteger(section) && section >= 0 && section < names.length &&
-    Number.isSafeInteger(offset) && offset >= 0 && offset < 10000000)
+  check(
+    Number.isSafeInteger(section) &&
+      section >= 0 &&
+      section < names.length &&
+      Number.isSafeInteger(offset) &&
+      offset >= 0 &&
+      offset < 10000000,
+  )
   const data = {}
   for (let n = section; n < names.length; n++) {
-    const name = names[n], start = n === section ? offset : 0
+    const name = names[n],
+      start = n === section ? offset : 0
     const rows = db.prepare(sections[name] + ' LIMIT 26 OFFSET ?').all(owner, start)
     data[name] = rows.slice(0, 25)
     if (rows.length > 25) return { data, next: { section: n, offset: start + 25 } }
@@ -47,7 +55,8 @@ export function retireRoom(db, me) {
     'DELETE FROM artifacts WHERE owner=?',
     'DELETE FROM trails WHERE owner=?',
     'DELETE FROM meet_profiles WHERE person=?',
-  ]) db.prepare(sql).run(me)
+  ])
+    db.prepare(sql).run(me)
 }
 
 export function setupDirectory(db) {
@@ -61,8 +70,11 @@ export function rememberRoom(db, root, space) {
   if (space === 'town') return
   const owner = ownerOf(root)
   if (db.prepare('SELECT 1 FROM resident_rooms WHERE owner=? AND space=?').get(owner, space)) return
-  check(db.prepare('SELECT count(*) n FROM resident_rooms WHERE owner=?').get(owner).n < 256,
-    '已达到房间记录上限。', 409)
+  check(
+    db.prepare('SELECT count(*) n FROM resident_rooms WHERE owner=?').get(owner).n < 256,
+    '已达到房间记录上限。',
+    409,
+  )
   db.prepare('INSERT OR IGNORE INTO resident_rooms VALUES(?,?)').run(owner, space)
 }
 

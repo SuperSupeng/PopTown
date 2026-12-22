@@ -4,13 +4,24 @@ import { space } from './bayIdentity'
 import { AccountError, type Account } from './account'
 
 export async function care<T>(action: object, room = space, operator?: string): Promise<T> {
+  const actor = operator ?? traveler()
   const result = await commandFetch('/care-api?space=' + encodeURIComponent(room), {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + (operator ?? traveler()), 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + actor, 'Content-Type': 'application/json' },
     body: JSON.stringify(action),
   })
   const data = await result.json()
   if (!result.ok) throw new AccountError(data.error, result.status)
+  if (room === space && actor === existingTraveler() && 'action' in action) {
+    try {
+      if (action.action === 'optOut' || (action.action === 'status' && !data.study))
+        localStorage.removeItem(studyKey)
+      if (action.action === 'participate' || (action.action === 'status' && data.study))
+        localStorage.setItem(studyKey, String(data.studyUntil || Date.now() + 30 * 86400000))
+    } catch {
+      /* Storage disabled. Skip share measurement. */
+    }
+  }
   return data
 }
 
@@ -44,7 +55,13 @@ export async function downloadAccount(user: Account) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
 
-// Sharing never waits for measurement. A server-side opt-in is required to count.
+const studyKey = 'poptown.playtest.' + space
+// No extra request on a normal share. The server verifies the participant again.
 export function markShared() {
-  if (existingTraveler()) void care({ action:'shared' }).catch(() => {})
+  try {
+    if (existingTraveler() && Number(localStorage.getItem(studyKey)) > Date.now())
+      void care({ action: 'shared' }).catch(() => {})
+  } catch {
+    /* Sharing works without local storage. */
+  }
 }

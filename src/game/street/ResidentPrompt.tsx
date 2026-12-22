@@ -1,3 +1,4 @@
+import { care } from '../residentCare'
 import { useEffect, useState } from 'react'
 import type { Lang } from '../../../shared/street'
 import type { ResidentPage } from '../../components/WelcomeModal'
@@ -20,6 +21,23 @@ export default function ResidentPrompt({
   onMake: () => void
 }) {
   const l = (zh: string, en: string) => (lang === 'zh' ? zh : en)
+  const [invited, invite] = useState(
+    () => first && new URLSearchParams(location.search).get('playtest') === '1',
+  )
+  const [joining, setJoining] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function join(coder: boolean) {
+    if (joining) return
+    setJoining(true)
+    try {
+      await care({ action: 'participate', coder })
+      invite(false)
+    } catch {
+      setFailed(true)
+    } finally {
+      setJoining(false)
+    }
+  }
   const [initial, hide] = useState(first)
   const [valued, created] = useState(false)
   const [backup, ask] = useState(false)
@@ -72,6 +90,33 @@ export default function ResidentPrompt({
   const welcome = initial && first && !notice && !backup
   const switched = notice === 'switched'
   if (!visible || (!welcome && !notice && !backup)) return null
+  if (welcome && invited)
+    return (
+      <aside className="arrival-card">
+        <strong>{l('愿意参加体验测试吗？', 'Join the playtest?')}</strong>
+        <p>
+          {l(
+            '自愿参加。从加入起，按本房间身份统计首次创作、分享、互动、读回执、开店的时间和编程经验，不收集内容。统计期 30 天，可从「我的」的镇民护照退出并删除记录。',
+            'Optional. For 30 days we count your coding experience and when you first create, share, interact, read receipts and open a shop in this room. No content. Leave and erase this record in Me → Passport.',
+          )}
+        </p>
+        {failed && (
+          <p role="status">
+            {l('连接失败。可重试，也可直接游玩。', 'Could not connect. Retry or play without joining.')}
+          </p>
+        )}
+        <div>
+          <button disabled={joining} onClick={() => invite(false)}>
+            {l('直接游玩，不参加', 'Play without joining')}
+          </button>
+          {[false, true].map((coder) => (
+            <button disabled={joining} key={String(coder)} onClick={() => void join(coder)}>
+              {coder ? l('我会编程，参加', 'I code · join') : l('我不会编程，参加', 'I don’t code · join')}
+            </button>
+          ))}
+        </div>
+      </aside>
+    )
   return (
     <aside className="arrival-card">
       <button type="button" className="arrival-close" aria-label={l('收起提示', 'Dismiss')} onClick={close}>

@@ -65,6 +65,8 @@ export function useBay(
     if (!space) return
     let disposed = false,
       reconnect = 0,
+      failures = 0,
+      fullUntil = 0,
       last = '',
       self = ''
     const visitor = invitationIdentity()
@@ -72,13 +74,24 @@ export function useBay(
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     url.searchParams.set('space', space)
     function connect() {
+      clearTimeout(reconnect)
+      if (disposed || socket.current || navigator.onLine === false) return
+      const delay = fullUntil - Date.now()
+      if (delay > 0) {
+        reconnect = window.setTimeout(connect, delay)
+        return
+      }
       const ws = new WebSocket(url)
       socket.current = ws
-      ws.onopen = () => send({ type: 'hello', name: me.name, avatar: me.avatar, visitor })
+      ws.onopen = () => {
+        if (!disposed && ws === socket.current)
+          send({ type: 'hello', name: me.name, avatar: me.avatar, visitor })
+      }
       ws.onmessage = (event) => {
-        if (disposed) return
+        if (disposed || socket.current !== ws) return
         const msg: Message = JSON.parse(event.data)
         if (msg.type === 'welcome') {
+          failures = 0
           setFull(false)
           self = msg.id
           setId(self)
@@ -103,7 +116,8 @@ export function useBay(
         else if (msg.type === 'festival') setFestival(msg.festival)
       }
       ws.onclose = (event) => {
-        if (disposed) return
+        if (disposed || socket.current !== ws) return
+        socket.current = null
         setFull(event.code === 1013)
         life.neighbors = []
         setId('')
@@ -111,9 +125,20 @@ export function useBay(
         setRoom(empty)
         setFestival(null)
         setBoard(solo.current.snapshot())
-        reconnect = window.setTimeout(connect, event.code === 1013 ? 20000 : 6000)
+        const base = event.code === 1013 ? 20000 : Math.min(30000, 1500 * 2 ** failures)
+        failures = Math.min(5, failures + 1)
+        const delay = base + Math.floor(Math.random() * (base / 4))
+        if (event.code === 1013) fullUntil = Date.now() + delay
+        reconnect = window.setTimeout(connect, delay)
       }
     }
+    const online = () => {
+      clearTimeout(reconnect)
+      reconnect = window.setTimeout(connect, Math.floor(Math.random() * 750))
+    }
+    const offline = () => socket.current?.close()
+    window.addEventListener('online', online)
+    window.addEventListener('offline', offline)
     connect()
     const interval = window.setInterval(() => {
       const p = life.player
@@ -126,7 +151,10 @@ export function useBay(
     }, 85)
     return () => {
       disposed = true
+      window.removeEventListener('online', online)
+      window.removeEventListener('offline', offline)
       socket.current?.close()
+      socket.current = null
       clearInterval(interval)
       clearTimeout(reconnect)
     }
