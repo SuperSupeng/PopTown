@@ -203,7 +203,7 @@ function bubble(ctx: Context, p: Point, line: string, occupied: Occupied[], peer
     occupied.some((b) => left < b.right && right > b.left && top < b.bottom && bottom > b.top)
   ) {
     ctx.restore()
-    return
+    return false
   }
   occupied.push({ left, right, top, bottom })
   ctx.fillStyle = '#412539'
@@ -216,6 +216,7 @@ function bubble(ctx: Context, p: Point, line: string, occupied: Occupied[], peer
   ctx.textAlign = 'center'
   ctx.fillText(line, x, y - 9)
   ctx.restore()
+  return true
 }
 
 function ambient(ctx: Context, t: number, night: boolean, fishing: boolean, music: boolean) {
@@ -473,7 +474,19 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       const line =
         agent?.bubbleText && (agent.bubbleUntil ?? 0) > Date.now() ? agent.bubbleText.slice(0, 26) : null
       const name = (agent ? '✦ ' : p.end > Date.now() ? '◷ ' : '') + p.name
-      bubble(ctx, p, (line ?? name) + (p.grouped ? ' +' + p.grouped : ''), occupied, true)
+      const count = p.grouped ? '+' + p.grouped : ''
+      const shown = bubble(ctx, p, (line ?? name) + (count ? ' ' + count : ''), occupied, true)
+      // The count stays visible even when a full name would cover a face.
+      if (!shown && count) {
+        ctx.save()
+        ctx.font = 'bold 14px system-ui,sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#412539'
+        ctx.fillRect(p.x - 17, p.y - 9, 34, 20)
+        ctx.fillStyle = '#acffdc'
+        ctx.fillText(count, p.x, p.y + 6)
+        ctx.restore()
+      }
     }
     if (phase === 'night') {
       ctx.fillStyle = '#1e244f21'

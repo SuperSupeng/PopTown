@@ -1,3 +1,4 @@
+import { StreetCrowd } from '../src/game/street/streetCrowd'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mountStreet, type StreetState } from '../src/game/street/streetController'
 import { districts } from '../src/game/street/streetMaps'
@@ -81,8 +82,7 @@ it('opens a quieter bay and leaves room around the other districts’ destinatio
 const visitor = (id: string, x = 830, y = 674) =>
   ({ id, name: id, x, y, step: 0, facing: 'right', area: 'bay' }) as Neighbor
 const me = visitor('local', 624, 644)
-it('renders intermediate positions between network samples and discards departed tracks', async () => {
-  const { StreetCrowd } = await import('../src/game/street/streetCrowd')
+it('renders intermediate positions between network samples and discards departed tracks', () => {
   const crowd = new StreetCrowd(paths.bay)
   const a = visitor('friend')
   const at = (now: number) => crowd.frame([a], me, now)[0]
@@ -101,8 +101,7 @@ it('renders intermediate positions between network samples and discards departed
   a.x += 24
   expect(at(230).x).toBe(126)
 })
-it('keeps a full room on the plaza, never moves the local player or shifts by list index', async () => {
-  const { StreetCrowd } = await import('../src/game/street/streetCrowd')
+it('keeps a full room on the plaza, never moves the local player or shifts by list index', () => {
   const crowd = new StreetCrowd(paths.bay)
   const people = Array.from({ length: 31 }, (_, i) => visitor('guest' + i))
   const player = visitor('local')
@@ -119,8 +118,7 @@ it('keeps a full room on the plaza, never moves the local player or shifts by li
   expect(people.every((p) => p.x === 830 && p.y === 674)).toBe(true)
 })
 
-it('eases aside on approach without snapping at the old 29-pixel boundary', async () => {
-  const { StreetCrowd } = await import('../src/game/street/streetCrowd')
+it('eases aside on approach without snapping at the old 29-pixel boundary', () => {
   const crowd = new StreetCrowd(paths.bay)
   const guest = visitor('visiting')
   const start = crowd.frame([guest], visitor('self', 785), 0)[0]
@@ -146,4 +144,14 @@ it('keeps most doorsteps and paths open over a full routine', () => {
   }
   expect(count / 1800).toBeLessThan(16)
   expect(touching / 1800).toBeLessThan(0.15)
+})
+
+it('keeps a scout walking through its neutral frame instead of dodging on every fourth step', () => {
+  const crowd = new StreetCrowd(paths.bay)
+  const scout = visitor('scout', 790)
+  scout.actor = {} as NonNullable<Neighbor['actor']>
+  const player = visitor('local')
+  crowd.frame([scout], player, 0)
+  scout.x = 793
+  expect(crowd.frame([scout], player, 16)[0].x).toBe(scout.x)
 })

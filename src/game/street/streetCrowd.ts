@@ -57,8 +57,8 @@ export class StreetCrowd {
     for (const peer of peers.slice().sort((a, b) => a.id.localeCompare(b.id))) {
       let track = this.tracks.get(peer.id)
       const latest = track?.samples.at(-1)
-      const fresh =
-        !latest || distance(latest, peer) > 112 || (now - latest.at > 500 && distance(latest, peer) > 45)
+      const delta = latest ? distance(latest, peer) : 0
+      const fresh = !latest || delta > 112 || (now - latest.at > 500 && delta > 45)
       if (!track || fresh) track = { samples: [pose(peer, now)], offset: origin, last: now }
       next.set(peer.id, track)
       // Local agents are already integrated at display frequency.
@@ -67,7 +67,8 @@ export class StreetCrowd {
       const elapsed = now - track.last
       track.last = now
       let slot = origin
-      if (!free(point.x, point.y) && !peer.step && track.samples.length === 1) {
+      const moving = peer.actor ? delta > 0 : track.samples.length > 1
+      if (!moving && !peer.step && !free(point.x, point.y)) {
         const spot = slots.find(
           ({ x, y }) => free(point.x + x, point.y + y) && this.paths.canWalk(point.x + x, point.y + y),
         )
@@ -84,10 +85,11 @@ export class StreetCrowd {
       }
       occupied.push({ x: point.x + slot.x, y: point.y + slot.y })
       const blend = fresh ? 1 : 1 - Math.exp(-Math.max(0, elapsed) / 95)
-      const offset = (track.offset = {
+      const offset = {
         x: track.offset.x + (slot.x - track.offset.x) * blend,
         y: track.offset.y + (slot.y - track.offset.y) * blend,
-      })
+      }
+      track.offset = offset
       visible.push({ ...peer, ...point, x: point.x + offset.x, y: point.y + offset.y, grouped: 0 })
     }
     this.tracks = next
