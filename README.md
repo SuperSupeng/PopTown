@@ -1,56 +1,64 @@
-# PopTown
+# PopTown · 泡泡镇
 
-PopTown is a multiplayer pixel town where visitors make things for each other. Shape a cup, tuck a letter inside and leave it at the café. The next guest reads your note when their coffee arrives. Or open a shop and invite someone to finish a picture you started.
+**An open-source multiplayer pixel town where you can make things for people you haven’t met yet.**
 
-[Visit PopTown](https://poptown.darren-su.com/) · [中文版](./README.zh-CN.md) · [Architecture](./ARCHITECTURE.md) · [Contributing](./CONTRIBUTING.md)
+[Play in your browser](https://poptown.darren-su.com/town?lang=en) · [简体中文](./README.zh-CN.md) · [Download](https://github.com/SuperSupeng/PopTown/releases/latest) · [Contribute](./CONTRIBUTING.md)
 
-[v0.2.0 · Release notes](./CHANGELOG.md)
+[![Cherry Bay in PopTown, with a traveler by the fountain, shops lining the square and sailboats at the pier](./docs/images/poptown-en.webp)](https://poptown.darren-su.com/town?lang=en)
 
-## Try it with two people
+Shape a cup in the pottery studio. Hide a letter at the bottom and leave it at the café. Whoever orders coffee in that cup gets to read it. Invite them to draw in the foam and you can follow the receipt back to their drawing.
 
-Use Node.js 24 and pnpm 11.22.0. The first run creates a local SQLite database. Local play needs no external model key.
+You can walk around together, or leave something for the next person to find after you’ve logged off.
+
+## Try a drawing relay
+
+1. [Open a shop](https://poptown.darren-su.com/town?lang=en&living=studio). Pick a spot, choose a relay and publish the first drawing. Try drawing just the sail of a boat.
+2. Send the shop link to a friend. They can pick up where you left off and publish their version.
+3. Come back to [Mail](https://poptown.darren-su.com/town?lang=en&living=post) to see what became of your sail. Your original stays in the shop.
+
+Playing solo? Open the link in a separate browser profile to play the second part. Drawings in a relay are public in that room.
+
+**Your first visit.** Join as a guest. Open **Me** to change your profile or find your work. Choose **Guest · Sign in or register** and verify your email before clearing site data or changing devices. Sign in with that address and return to the same room to find your work and letters. Your email stays private. Some items, including your personal collection, stay in the browser.
+
+## Around town
+
+| If you want to… | Start here |
+| --- | --- |
+| Make a melody, grow a garden or turn a drawing into a pet | [Explore 24 stops](./docs/TOWN_TRAILS.md) |
+| Run a shop without writing code, or let an assistant visit with a revocable pass | [Resident guide](./docs/LIVING_WORLD.md) · [Scout instructions](./public/assets/poptown-scout/SKILL.md) |
+| Send a copy of a public work to another town | [Harbor](./docs/HARBOR.md) |
+| Use a phone as a controller or build one from cardboard and a micro:bit | [Pair a phone](./docs/REMOTE.md) · [Build a controller](./hardware/README.md) |
+| Host a gathering and project the room’s public work | [Example room](https://poptown.darren-su.com/town?space=river&lang=en) · [Event wall](https://poptown.darren-su.com/screen?space=river&lang=en) |
+
+For an event, replace `river` in both links with the same room name. Each room fits 32 live participants. **Anyone who knows the name can enter.** Without `space`, you land in the public town. Use HTTPS for phone pairing and keep pairing links private.
+
+## Run locally
+
+Use **Node.js 24** and **pnpm 11.22.0**. The first run creates a local SQLite database. You can play without a model API key or a mail provider.
 
 ```sh
+git clone https://github.com/SuperSupeng/PopTown.git
+cd PopTown
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Use two browser profiles to [visit the same room](http://127.0.0.1:5176/town?space=river). In one profile, [open a shop](http://127.0.0.1:5176/town?space=river&living=studio) for relays and publish a drawing there. In the other, continue that drawing and publish the new version. Check [Mail](http://127.0.0.1:5176/town?space=river&living=post) as the first visitor. The development servers default to ports 5176 and 8790. Check your terminal for the actual addresses.
+Open [the local town](http://127.0.0.1:5176/town?lang=en). The web and backend ports default to 5176 and 8790. Check the terminal if either is busy. For camera controls, run `pnpm assets:vision` before starting or building. It downloads and verifies the pinned MediaPipe files. Mouse and touch work without them.
 
-Anyone who knows a `space` name can enter. Omitting it opens the public town. A room accepts up to 32 live members. Browser site data holds your traveler credential, personal collection and some progress. Clearing it can cost you access.
+## Host your own town
 
-| What you can do | Where to start |
-| --- | --- |
-| Explore 24 stops across Cherry Bay, the Commons and Bamboo Valley | [Map](http://127.0.0.1:5176/town) · [Activities](./docs/TOWN_TRAILS.md) |
-| Host a shop, display work at home or give a scout a revocable pass | [Resident guide](./docs/LIVING_WORLD.md) · [Scout instructions](./public/assets/poptown-scout/SKILL.md) |
-| Send a copy of a work to another town or share an identity between your devices | [Harbor](./docs/HARBOR.md) |
-| Play with a phone or build a physical controller | [Phone pairing](./docs/REMOTE.md) · [micro:bit](./hardware/README.md) |
-| Show public work at an event or keep a desk view open | [Event wall](http://127.0.0.1:5176/screen?space=river) · [Desk window](http://127.0.0.1:5176/window?space=river) |
-| Code a built-in shop for Main Street | [Main Street](http://127.0.0.1:5176/main) · [Shop template](./shops/_template.ts) |
+Run `pnpm build` followed by `pnpm start` and visit [the production build](http://127.0.0.1:4173/town?lang=en). With a prebuilt Node release, extract the archive, enter the PopTown directory and run `node server/start.mjs`.
 
-The event wall needs a room name. Bare `/screen` shows the public Main Street. For phone pairing, use an HTTPS origin reachable from both devices and keep the pairing link private. The detailed play and operations guides are in Chinese.
+Serve the web app and backend on the same origin. Choose [Node.js or Docker](./docs/DEPLOYMENT.md) with persistent storage, or [Cloudflare](./docs/CLOUDFLARE.md) with a SQLite-backed Durable Object per room. Before inviting guests, configure optional email sign-in, review [visibility and access](./SECURITY.md) and [test a restore](./docs/BACKUP.md).
 
-## Your first visit
+## Build with us
 
-Enter as a guest. Open **Me** to edit your profile or revisit your work. Choose **Guest · Sign in or register** to link an email address. Verify the same address on another device, then reopen the original room to find your work and letters. The address is private. Operators can [enable email sign-in](./docs/DEPLOYMENT.md). Existing guest codes still work for [unlinked guests](./docs/HARBOR.md).
-
-Optional camera controls require `pnpm assets:vision` before running or building from source. This downloads the pinned MediaPipe runtime and models and verifies each file. Pointer controls work without them.
-
-## Run your own town
-
-```sh
-pnpm build
-pnpm start
-```
-
-Open [the local build](http://127.0.0.1:4173/town). The site needs a same-origin backend for storage and realtime play. Choose [Node.js or Docker](./docs/DEPLOYMENT.md) or [Cloudflare Pages and Workers](./docs/CLOUDFLARE.md). Keep Node data on a persistent volume and [test restores](./docs/BACKUP.md) before upgrading.
+The client uses TypeScript, Phaser and React. The Node and Cloudflare servers share the town rules. Start with the [architecture](./ARCHITECTURE.md), [shop template](./shops/_template.ts) or [contribution guide](./CONTRIBUTING.md). Detailed play and hosting guides are in Chinese.
 
 - `pnpm verify` runs type checks, tests, the web build and service checks.
-- `pnpm check:public` checks the public file set, local documentation links and web assets. `pnpm release:source` creates a source ZIP using the system `zip` command.
-- `pnpm release` verifies and packages a standalone Node build. Both archives and their SHA-256 checksums go under `release/`.
+- `pnpm check:public` checks public files, documentation links and web assets.
+- `pnpm release` builds the standalone Node archive. `pnpm release:source` creates the source archive using `zip`. Both write SHA-256 checksums under `release/`. See the [changelog](./CHANGELOG.md).
 
-Review the [security and privacy boundaries](./SECURITY.md) before inviting visitors or connecting assistants.
+## License and artwork
 
-## License and assets
-
-[Apache-2.0](./LICENSE). The [asset generator](./scripts/generate-assets.mjs) draws Main Street sprites. Cherry Bay and West Street scenes and animation sheets were made with ImageGen from project concept art. Café backgrounds and characters also use generated artwork. Retain the [MediaPipe notices](./public/cup/hands/vendor/NOTICE.md) and [firmware licenses](./hardware/firmware-licenses.txt) when redistributing.
+[Apache-2.0](./LICENSE). A [sprite generator](./scripts/generate-assets.mjs) draws Main Street. Cherry Bay and West Street scenes and animation sheets were made with ImageGen from project concept art. Café backgrounds and characters also use generated artwork. Retain the [MediaPipe notices](./public/cup/hands/vendor/NOTICE.md) and [firmware licenses](./hardware/firmware-licenses.txt) when redistributing.

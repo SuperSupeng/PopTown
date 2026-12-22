@@ -9,6 +9,8 @@ const url = new URL(process.argv[2])
 assert.ok(url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === '127.0.0.1'))
 assert.equal(url.href, url.origin + '/')
 const { origin } = url
+const commit = process.argv.find((arg) => arg.startsWith('--commit='))?.slice(9)
+if (commit !== undefined) assert.match(commit, /^(?:[0-9a-f]{40}|local)$/)
 async function get(path, extra = {}) {
   const r = await fetch(origin + path, {
     headers: { Origin: origin, ...extra },
@@ -17,6 +19,8 @@ async function get(path, extra = {}) {
     signal: AbortSignal.timeout(15000),
   })
   assert.equal(r.status, 200, path + ' status ' + r.status)
+  if (commit && (path === '/readyz' || path.startsWith('/town?')))
+    assert.equal(r.headers.get('x-poptown-commit'), commit, path + ' serving a different commit')
   return r
 }
 async function json(path, headers) {

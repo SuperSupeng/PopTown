@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import forward from '../cloudflare/pages/forward.js'
 import entry from '../cloudflare/pages/entry.js'
 
 function mockEnv(extra = {}) {
@@ -61,5 +62,30 @@ test('living world, event wall, phone and scout are routed through their intende
       (await entry.fetch(new Request(url, { headers: { Origin: 'https://elsewhere.test' } }), env)).status,
       403,
     )
+  }
+})
+
+test('Pages proxy keeps the canonical host and sends every route only to the bound Worker', async () => {
+  const requests = []
+  const env = {
+    POPTOWN_PUBLIC_DOMAIN: 'town.example.org',
+    POPTOWN_PAGES_HOST: 'fork.pages.dev',
+    TOWN_BACKEND: {
+      fetch(request) {
+        requests.push(request)
+        return new Response('ok')
+      },
+    },
+  }
+  const other = new Request('https://other.example.org/town')
+  assert.equal((await forward.fetch(other, env)).status, 404)
+  const redirect = await forward.fetch(new Request('https://fork.pages.dev/town?space=river'), env)
+  assert.equal(redirect.headers.get('location'), 'https://town.example.org/town?space=river')
+  assert.equal(requests.length, 0)
+  for (const path of ['/town?space=river', '/assets/site.js', '/readyz', '/bay-live']) {
+    const request = new Request('https://town.example.org' + path)
+    assert.equal((await forward.fetch(request, env)).status, 200)
+    assert.equal(requests.at(-1), request)
+    assert.equal((await forward.fetch(request, {})).status, 503)
   }
 })

@@ -24,6 +24,8 @@ export const publicGuides = [
 ]
 export const projectFiles = [
   ...publicGuides,
+  'docs/images/poptown-en.webp',
+  'docs/images/poptown-zh.webp',
   '.github/workflows/check.yml',
   '.github/workflows/monitor.yml',
   '.dockerignore',
@@ -41,6 +43,7 @@ export const projectFiles = [
   'worker/wrangler.jsonc',
   'cloudflare/pages/wrangler.jsonc',
   'cloudflare/pages/entry.js',
+  'cloudflare/pages/forward.js',
   'hardware/check-controller.py',
   'hardware/build-controller.cjs',
   'hardware/firmware-licenses.txt',

@@ -36,15 +36,33 @@ for(const port of [8787,8788,9421,9422]){
   listener.listen(port,'127.0.0.1',()=>listener.close())
 }
 JS
-node scripts/build-pages.mjs
-(cd worker && wrangler deploy --dry-run)
-(cd worker && exec wrangler dev --local --ip 127.0.0.1 --port 8787 --inspector-port 9421 \
-    --persist-to "$work/state" --show-interactive-dev-session=false) >"$work/worker.log" 2>&1 &
-worker_pid=$!
+if [ "${1:-}" = site ]; then
+  node scripts/build-pages.mjs --site
+  config=.wrangler/site/wrangler.jsonc
+  wrangler deploy --dry-run --config "$config"
+  wrangler dev --config "$config" --local --ip 127.0.0.1 --port 8787 --inspector-port 9421 \
+    --persist-to "$work/state" --show-interactive-dev-session=false >"$work/worker.log" 2>&1 &
+  worker_pid=$!
+  pages_dir="$PWD/.wrangler/site/proxy"
+else
+  node scripts/build-pages.mjs
+  pages_dir=build
+  (cd worker && wrangler deploy --dry-run)
+  (cd worker && exec wrangler dev --local --ip 127.0.0.1 --port 8787 --inspector-port 9421 \
+      --persist-to "$work/state" --show-interactive-dev-session=false) >"$work/worker.log" 2>&1 &
+  worker_pid=$!
+fi
 wait_for_edge 8787 "$worker_pid"
-(cd cloudflare/pages && exec wrangler pages dev build --service TOWN_BACKEND=poptown \
+(cd cloudflare/pages && exec wrangler pages dev "$pages_dir" --service TOWN_BACKEND=poptown \
     --ip 127.0.0.1 --port 8788 --inspector-port 9422 --show-interactive-dev-session=false) >"$work/pages.log" 2>&1 &
 pages_pid=$!
 wait_for_edge 8788 "$pages_pid"
 node scripts/check-cloudflare.mjs
-node scripts/probe.mjs http://127.0.0.1:8788 --release
+if [ "${1:-}" = site ]; then
+  node scripts/probe.mjs http://127.0.0.1:8788 --release --commit="${GITHUB_SHA:-local}"
+else
+  node scripts/probe.mjs http://127.0.0.1:8788 --release
+  cleanup
+  trap - EXIT
+  exec sh "$0" site
+fi

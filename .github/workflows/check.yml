@@ -42,6 +42,18 @@ jobs:
           pnpm install --frozen-lockfile --offline
           pnpm typecheck
       - run: sh scripts/check-local-cloudflare.sh
+      - name: Package the exact site tested in workerd
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          tar czf "$RUNNER_TEMP/site.tar.gz" -C .wrangler/site assets wrangler.jsonc
+          (cd "$RUNNER_TEMP" && sha256sum site.tar.gz > site.tar.gz.sha256)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: worker-${{ github.sha }}
+          path: ${{ runner.temp }}/site.tar.gz*
+          if-no-files-found: error
+          retention-days: 7
       - name: Check archive integrity
         run: |
           cd release
@@ -111,8 +123,17 @@ jobs:
             release/PopTown-"$tag"-source-*.zip{,.sha256} release/PopTown-"$tag"-node-*.tar.gz{,.sha256}
 
   deploy:
-    needs: publish
-    if: github.repository == 'SuperSupeng/PopTown' && github.ref == 'refs/heads/main' && vars.POPTOWN_DEPLOY == 'enabled'
+    needs: [dependencies, verify, capacity, publish]
+    if: >-
+      always() && !cancelled() &&
+      github.repository == 'SuperSupeng/PopTown' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.POPTOWN_DEPLOY == 'enabled' &&
+      needs.dependencies.result == 'success' &&
+      needs.verify.result == 'success' &&
+      needs.capacity.result == 'success' &&
+      (needs.publish.result == 'success' ||
+       (needs.publish.result == 'skipped' && !startsWith(github.event.head_commit.message, 'Release PopTown v')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -127,22 +148,49 @@ jobs:
         with:
           node-version: 24
       - run: npm install --global pnpm@11.22.0
-      - run: sudo apt-get update && sudo apt-get install -y webp
-      - run: pnpm install --frozen-lockfile && pnpm assets:vision && pnpm build:pages
-      - name: Check the release is still current
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: worker-${{ github.sha }}
+          path: ${{ runner.temp }}/worker
+      - name: Verify the tested site and current main before deployment
+        id: current
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$(node -p "require('./package.json').version")" --jq .sha)" = "$GITHUB_SHA"
-      - name: Deploy backward-compatible Worker then Pages
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/worker" && sha256sum --check site.tar.gz.sha256)
+          mkdir -p .wrangler/site
+          tar xzf "$RUNNER_TEMP/worker/site.tar.gz" -C .wrangler/site
+          jq -e --arg sha "$GITHUB_SHA" '.name == "poptown" and (.define.POPTOWN_BUILD | fromjson) == $sha' .wrangler/site/wrangler.jsonc
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::notice::Superseded by a newer commit on main'
+          fi
+      - name: Deploy the reviewed web assets and backend to poptown
+        if: steps.current.outputs.deploy == 'true'
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.POPTOWN_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.POPTOWN_WORKER_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
-          pnpm exec wrangler deploy --config worker/wrangler.jsonc --keep-vars
-          node scripts/probe.mjs https://poptown.darren-su.com --release --mail
-          (cd cloudflare/pages && ../../node_modules/.bin/wrangler pages deploy build --project-name poptown --branch main)
-      - run: node scripts/probe.mjs https://poptown.darren-su.com --release --mail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node_modules/.bin/wrangler deploy --config .wrangler/site/wrangler.jsonc --keep-vars
+      - name: Verify the live database, login configuration, assets and connections
+        if: steps.current.outputs.deploy == 'true'
+        run: node scripts/probe.mjs https://poptown.darren-su.com --mail --recovery --release
+      - name: Confirm the public page and API both serve this commit
+        if: steps.current.outputs.deploy == 'true'
+        run: |
+          for wait in 0 15 30 60 90; do
+            sleep "$wait"
+            if node scripts/probe.mjs https://poptown.darren-su.com --release --commit="$GITHUB_SHA"; then
+              exit 0
+            fi
+          done
+          exit 1

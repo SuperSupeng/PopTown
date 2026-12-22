@@ -1,55 +1,63 @@
-# PopTown · 泡泡镇
+# 泡泡镇 · PopTown
 
-泡泡镇是一座可以和朋友一起生活、创作的像素小镇。你可以在陶艺馆捏一只杯子，留一封信。下一位客人在咖啡馆用它点单，喝到咖啡时才会读到信。你也可以开一家店，请路过的人把你画到一半的画接着画完。
+**一座开源的多人像素小镇。你今天做的杯子，明天可能盛着陌生人的咖啡。**
 
-[进入线上小镇](https://poptown.darren-su.com/?lang=zh) · [English](./README.md) · [架构](./ARCHITECTURE.md) · [参与开发](./CONTRIBUTING.md)
+[进镇逛逛](https://poptown.darren-su.com/town?lang=zh) · [English](./README.md) · [下载发行版](https://github.com/SuperSupeng/PopTown/releases/latest) · [参与开发](./CONTRIBUTING.md)
 
-如需摄像头手势及体感识别，开发或构建前执行 `pnpm assets:vision`。程序会校验所有下载文件。默认支持鼠标和触控。
+[![泡泡镇的樱花海湾，旅人站在喷泉旁，小店环绕着广场，码头边停着帆船](./docs/images/poptown-zh.webp)](https://poptown.darren-su.com/town?lang=zh)
 
-[v0.2.0 · 版本说明](./CHANGELOG.md)
+在陶艺馆捏一只杯子，把一封信藏在杯底，送到咖啡馆。等有人挑中这只杯子，点好咖啡，才能读到那封信。你还可以请对方画一朵拉花。收到小票，顺着它就能找到对方的画。
 
-## 在本机和朋友试一次
+你们可以约好一起进镇，也可以从没同时在线，却一起完成了一件作品。
 
-安装 Node.js 24 和 pnpm 11.22.0，在项目根目录执行以下命令。首次运行会创建 SQLite 数据库，无需外部模型密钥。
+## 试着和朋友合画一艘船
+
+1. [开一家小店](https://poptown.darren-su.com/town?lang=zh&living=studio)，挑个位置，选「接力」。第一幅画里只画一面帆，发到店里。
+2. 把店铺链接发给朋友。朋友打开后，可以接着画，把自己的版本也发出来。
+3. 回到[回信](https://poptown.darren-su.com/town?lang=zh&living=post)，看看这面帆最后去了哪里。最初的那幅画也还在店里。
+
+一个人也能试。用另一个浏览器或独立的浏览器资料打开链接，就能接着画。接力作品在同一个镇里公开可见。
+
+**第一次来，直接以游客身份进镇。** 点「我的」可以改资料、找作品。换设备或清理浏览器数据前，先点「游客 · 登录或注册」验证邮箱。以后用同一邮箱登录，回到原来的镇，就能找到作品和信件。邮箱不会公开。私藏等部分内容仍保存在原来的浏览器里。
+
+## 镇上还有什么
+
+| 想做的事 | 从这里开始 |
+| --- | --- |
+| 编一段旋律，种一片花，或把画变成跟着自己走的小宠物 | [小镇接力的 24 个地点](./docs/TOWN_TRAILS.md) |
+| 不写代码开一家店，或给助手一张随时能收回的通行证 | [镇民指南](./docs/LIVING_WORLD.md) · [助手使用说明](./public/assets/poptown-scout/SKILL.md) |
+| 把一件公开作品的副本送去另一个镇 | [漂流港](./docs/HARBOR.md) |
+| 用手机当手柄，或拿纸板和 micro:bit 做一个能飞的小机翼 | [手机配对](./docs/REMOTE.md) · [自制手柄](./hardware/README.md) |
+| 给一场线下活动开个分镇，把大家的公开作品投到大屏上 | [活动分镇示例](https://poptown.darren-su.com/town?space=river&lang=zh) · [对应的大屏](https://poptown.darren-su.com/screen?space=river&lang=zh) |
+
+办活动时，把两个链接里的 `river` 换成同一个房间名。每个房间最多 32 人同时在线。**知道房间名的人都能进来。** 省略 `space` 就进入公共镇。手机配对需要两台设备都能访问的 HTTPS 地址，请保管好配对链接。
+
+## 在本机运行
+
+准备好 **Node.js 24** 和 **pnpm 11.22.0**。第一次启动会创建本地 SQLite 数据库。没有模型密钥、没配邮件服务也能玩。
 
 ```sh
+git clone https://github.com/SuperSupeng/PopTown.git
+cd PopTown
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-开发服务默认使用 5176 和 8790 端口，实际地址看终端输出。用两个独立浏览器资料打开[同一个镇](http://127.0.0.1:5176/town?space=river&lang=zh)，一个人[开一家接力店](http://127.0.0.1:5176/town?space=river&living=studio&lang=zh)并在店里发一幅画，另一个人接着画并公开续作。用第一位作者的身份回到[回信](http://127.0.0.1:5176/town?space=river&living=post&lang=zh)看结果。
+打开[本地小镇](http://127.0.0.1:5176/town?lang=zh)。网页和后端的默认端口分别是 5176 和 8790，实际地址以终端输出为准。鼠标和触控可以直接用。想用摄像头识别手势或动作，在启动或构建前执行 `pnpm assets:vision`，下载并校验指定版本的 MediaPipe 文件。
 
-`space` 是房间名，知道名字的人都可以加入。省略它会进入公共镇。每个镇最多同时容纳 32 位实时成员。游客凭据、私藏和部分进度保存在浏览器，未绑定邮箱的游客清除站点数据后可能失去访问权。
+## 自己搭一座镇
 
-| 想做的事 | 从这里开始 |
-| --- | --- |
-| 在海湾、溪畔、山谷的 24 个地点散步或接力 | [小镇地图](http://127.0.0.1:5176/town?lang=zh) · [玩法手册](./docs/TOWN_TRAILS.md) |
-| 开店、布置小屋、授权助手寻访 | [镇民街](./docs/LIVING_WORLD.md) |
-| 跨镇寄作品、在自己的设备间迁移身份 | [漂流港](./docs/HARBOR.md) |
-| 用手机玩体感游戏，或搭一个实体手柄 | [手机配对](./docs/REMOTE.md) · [micro:bit 工坊](./hardware/README.md) |
-| 在活动现场展示作品或在桌面陪伴 | [活动投屏](http://127.0.0.1:5176/screen?space=river) · [桌面窗](http://127.0.0.1:5176/window?space=river) |
-| 编写内置店铺插件 | [公共主街](http://127.0.0.1:5176/main) · [店铺模板](./shops/_template.ts) |
+从源码运行时，依次执行 `pnpm build` 和 `pnpm start`，打开[本机正式版](http://127.0.0.1:4173/town?lang=zh)。下载了 Node 发行包的用户可以直接解压，进入 PopTown 目录，执行 `node server/start.mjs`。
 
-活动投屏要带房间名。单独打开 `/screen` 会看到公共主街。手机和电脑需访问同一可达的 HTTPS 站点。手机手柄链接只交给自己的设备。
+网页和后端需要部署在同一个源下。用 [Node.js 或 Docker](./docs/DEPLOYMENT.md) 时，请把数据放在持久卷上。用 [Cloudflare](./docs/CLOUDFLARE.md) 时，每个房间都有自己的 Durable Object 和 SQLite 数据库。邀请访客前，按需配置邮箱登录，了解[作品可见范围与权限](./SECURITY.md)，并[验证备份能否恢复](./docs/BACKUP.md)。
 
-## 第一次进镇与换设备
+## 参与开发
 
-直接进镇，点右上角「我的」修改昵称、头像、签名和心情，也能查看自己的作品和来信。点「游客 · 登录或注册」，用常用邮箱收一次验证码，确认保存当前身份。以后换手机，用同一个邮箱登录，回到原房间即可。昵称可重复，邮箱不会出现在公开资料里。运营者需先[配置邮箱登录](./docs/DEPLOYMENT.md)。旧游客可查看[身份迁移说明](./docs/HARBOR.md)。
+客户端使用 TypeScript、Phaser 和 React。Node 与 Cloudflare 两套后端共用小镇的玩法规则。可以从[架构说明](./ARCHITECTURE.md)、[主街店铺模板](./shops/_template.ts)或[贡献指南](./CONTRIBUTING.md)开始。
 
-## 自己运行一个镇
-
-```sh
-pnpm build
-pnpm start
-```
-
-打开 [本地正式版](http://127.0.0.1:4173/town?lang=zh)。页面、接口和实时连接需要同源服务。可选择 [Node.js 或 Docker](./docs/DEPLOYMENT.md)，也可以部署到 [Cloudflare Pages 和 Workers](./docs/CLOUDFLARE.md)。Node 的数据目录应独立持久化，升级前请[备份并演练恢复](./docs/BACKUP.md)。
-
-- `pnpm verify` 运行类型检查、测试、构建和服务验证。
-- `pnpm check:public` 核对公开文件、文档链接和静态资源。`pnpm release:source` 生成源码 ZIP，打包机需有 `zip`。
-- `pnpm release` 验证并生成可运行的 Node 发行包。两类包和各自的 SHA-256 摘要都放在 `release/`。
-
-邀请参与者或接入助手前，请先了解[房间可见范围、凭据保管和重试规则](./SECURITY.md)。
+- `pnpm verify` 运行类型检查、测试、网页构建和服务检查。
+- `pnpm check:public` 检查公开文件范围、文档链接与网页资源。
+- `pnpm release` 生成可运行的 Node 包，`pnpm release:source` 用系统的 `zip` 生成源码包。两个包和各自的 SHA-256 摘要都在 `release/`。版本变化见[更新记录](./CHANGELOG.md)。
 
 ## 授权与素材
 

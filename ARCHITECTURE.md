@@ -11,6 +11,7 @@ flowchart TD
     B["Browser or scout"] --> N["Node site"]
     B --> P["Pages gateway"]
     P -->|"TOWN_BACKEND"| W["Private Worker"]
+    W -->|"ASSETS"| F["Versioned web files"]
     W -->|"TOWN_ROOM by space"| D["Room object"]
     N --> R["Room commands and queries"]
     D --> R
@@ -23,7 +24,7 @@ flowchart TD
 ```
 
 1. [The client](./src/main.tsx) selects the requested screen. [Room parsing](./shared/room.mjs) distinguishes a missing `space` from an invalid or repeated value. Only absence defaults to `town`. Room names select a group. Anyone who knows the name can join.
-2. [Node](./server/site.mjs) serves built assets and handles requests on one origin. [Pages](./cloudflare/pages/entry.js) dispatches dynamic requests over a service binding. [The Worker](./worker/index.ts) selects the object by room name. All three use [the same route definitions](./shared/routes.mjs). Host, origin, method, body size and credential checks stay at their respective boundaries.
+2. [Node](./server/site.mjs) serves built assets and handles requests on one origin. [Pages](./cloudflare/pages/forward.js) checks the hostname and forwards requests over a private service binding. The [combined Worker](./worker/site.ts) serves the assets bundled with that version or dispatches the API. Self-hosted installations can also use [the same router](./shared/site.mjs) in Pages and forward only dynamic paths. [The Worker](./worker/index.ts) selects the object by room name. All three use [the same route definitions](./shared/routes.mjs). Host, origin, method, body size and credential checks stay at their respective boundaries.
 3. [The room handler](./server/room-api.mjs) validates the request. The [command dispatcher](./server/room-commands.mjs) resolves the room identity, selects the operation and owns the transaction. A draft uses the same [blueprint grammar](./shared/blueprint.mjs) in the editor and on the server. [Server validation](./server/place-rule.mjs) checks the submitted rule. Rules contain data only.
 4. [Living](./server/living.mjs) commits the contribution and returns the state visible to its caller. Opening a continuation from the original author's account records the return. A background refresh does not count. [The wall and scout](./server/visiting.mjs) use separate projections to limit what a public display or assistant can read.
 
@@ -82,4 +83,4 @@ Independent rooms distribute activity on Cloudflare. A popular single room still
 
 [Boundary tests](./checks/boundaries.test.mjs) check import directions and web-file exclusions. [Route tests](./checks/routes.test.mjs) exercise the binding and the cloud exclusions. [Map tests](./tests/destinations.test.ts) compare visible stops with the server's location IDs. [Service checks](./checks/site.test.mjs) cover the built Node site.
 
-The [source checker](./scripts/check-public.mjs) reviews tracked and non-ignored untracked paths, local Markdown links and common credential patterns. The [file policy](./scripts/public-files.mjs) governs source archives and web assets. The Node package contains runtime modules, built web files, deployment and play guides, backup tooling and licenses. The Pages build receives the web assets and a bundled entry module. See [Contributing](./CONTRIBUTING.md) for the commands.
+The [source checker](./scripts/check-public.mjs) reviews tracked and non-ignored untracked paths, local Markdown links and common credential patterns. The [file policy](./scripts/public-files.mjs) governs source archives and web assets. The Node package contains runtime modules, built web files, deployment and play guides, backup tooling and licenses. The combined deployment keeps web assets in the Worker and only the forwarding module, routing file and a placeholder in Pages. See [Contributing](./CONTRIBUTING.md) for the commands.
