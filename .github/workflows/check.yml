@@ -181,16 +181,6 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$CLOUDFLARE_API_TOKEN"
           node_modules/.bin/wrangler deploy --config .wrangler/site/wrangler.jsonc --keep-vars
-      - name: Verify the live database, login configuration, assets and connections
+      - name: Verify live page and API commit, database, recovery, login and connections
         if: steps.current.outputs.deploy == 'true'
-        run: node scripts/probe.mjs https://poptown.darren-su.com --mail --recovery --release
-      - name: Confirm the public page and API both serve this commit
-        if: steps.current.outputs.deploy == 'true'
-        run: |
-          for wait in 0 15 30 60 90; do
-            sleep "$wait"
-            if node scripts/probe.mjs https://poptown.darren-su.com --release --commit="$GITHUB_SHA"; then
-              exit 0
-            fi
-          done
-          exit 1
+        run: node scripts/probe.mjs https://poptown.darren-su.com --mail --recovery --release --commit="$GITHUB_SHA"

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { version } from '../shared/version.mjs'
 import { WebSocket } from 'ws'
 import { once } from 'node:events'
+import { readReady } from './readiness.mjs'
 
 const url = new URL(process.argv[2])
 assert.ok(url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === '127.0.0.1'))
@@ -30,10 +31,7 @@ async function json(path, headers) {
 }
 
 async function verify() {
-  const ready = await json('/readyz')
-  assert.ok(ready.ok && ready.store === 'ready', 'Storage unavailable')
-  assert.ok(!['failed', 'pending'].includes(ready.recovery), 'Recovery check incomplete')
-  if (process.argv.includes('--recovery')) assert.equal(ready.recovery, 'verified')
+  const ready = await readReady(() => json('/readyz'), process.argv.includes('--recovery'))
   const health = await json('/api/health')
   assert.ok(health.ok && health.version === ready.version, 'Inconsistent backend')
   if (process.argv.includes('--release')) assert.equal(ready.version, version)
@@ -57,14 +55,17 @@ async function verify() {
   } finally {
     ws.terminate()
   }
+  if (commit) console.log('PASS /town and /readyz both serve', commit)
   console.log('PASS storage, API, entry script, CSP and WebSocket, version', ready.version)
 }
-for (let i = 0; i < 3; i++) {
+// Allow a freshly published version to propagate before declaring a mismatch.
+const attempts = commit ? 5 : 3
+for (let i = 0; i < attempts; i++) {
   try {
     await verify()
     break
   } catch (error) {
-    if (i === 2) throw error
+    if (i === attempts - 1) throw error
     await new Promise((resolve) => setTimeout(resolve, 5000 * (i + 1)))
   }
 }
