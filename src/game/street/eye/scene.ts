@@ -95,27 +95,65 @@ export async function loadScene(area: Zone) {
         const scale = v.f / depth,
           floor = v.horizon + scale * v.eye
         queue(depth, () => {
-          if (kind !== 'arch' && kind !== 'stage') {
-            // Join the timbers behind transparent eaves at the corners.
-            const post = end < 0.06 || start > 0.94
-            c.fillStyle = post ? '#644128' : '#8d6342'
-            c.fillRect(left, floor - scale * h * 0.6, right - left + 0.6, scale * h * 0.58)
-            c.fillStyle = '#493128'
-            c.fillRect(left, floor - scale * h * 0.62, right - left + 0.6, scale * h * 0.045)
+          // The front includes its own irregular roof line. A side uses the
+          // plaster and windows under the eaves, without a second gable.
+          const side = kind === 'rear' && a.x === b.x
+          const inset = side ? 0.115 : 0
+          const top = side ? 0.34 : 0
+          const span = w * (1 - 2 * inset)
+          const size = h * scale
+          const width = right - left + 0.55
+          if (side) {
+            c.fillStyle = '#614331'
+            c.fillRect(left, floor - size * 0.72, width, size * 0.71)
           }
           c.drawImage(
             images[sheet],
-            x + w * start,
-            y,
-            Math.max(0.001, (end - start) * w),
-            height,
+            x + inset * w + span * start,
+            y + top * height,
+            Math.max(0.001, (end - start) * span),
+            height * (1 - top),
             left,
-            floor - scale * h,
-            right - left + 0.55,
-            h * scale,
+            floor - size * (1 - top),
+            width,
+            size * (1 - top),
           )
-          if (m.stop && (kind !== 'arch' || start < 0.23 || start > 0.77))
-            actions.push({ left, right, top: floor - h * scale * 0.85, bottom: floor, hit: { stop: m.stop } })
+          if (side) {
+            c.fillStyle = '#3823394f'
+            c.fillRect(left, floor - size * 0.7, width, size * 0.69)
+            // Tile the sloping edge with the same blue slate used on the record shop.
+            c.drawImage(
+              images.bay,
+              924 + start * 216,
+              124,
+              Math.max(0.001, (end - start) * 216),
+              59,
+              left,
+              floor - size * 0.91,
+              width,
+              size * 0.215,
+            )
+            c.fillStyle = '#452737'
+            c.fillRect(left, floor - size * 0.73, width, size * 0.084)
+            c.fillStyle = '#976344'
+            c.fillRect(left, floor - size * 0.716, width, size * 0.026)
+            if (start < 0.045 || end > 0.955) {
+              c.fillStyle = '#553228'
+              c.fillRect(left, floor - size * 0.67, width, size * 0.65)
+            }
+          }
+          if (!m.stop) return
+          // At a straight-on bearing a single strip may contain the entire
+          // gate. Only the posts and crossbeam block a tap into the plaza.
+          const hit = { stop: m.stop }
+          const topEdge = floor - size * 0.85
+          if (kind === 'arch') {
+            const edge = (fraction: number) =>
+              left + (right - left) * Math.max(0, Math.min(1, (fraction - start) / (end - start)))
+            if (start < 0.25) actions.push({ left, right: edge(0.25), top: topEdge, bottom: floor, hit })
+            if (end > 0.75) actions.push({ left: edge(0.75), right, top: topEdge, bottom: floor, hit })
+            actions.push({ left, right, top: topEdge, bottom: floor - size * 0.7, hit })
+          } else actions.push({ left, right, top: topEdge, bottom: floor, hit })
         })
       }
     }
