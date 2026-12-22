@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
   workerd: true
+overrides:
+  tinypool: 2.1.2

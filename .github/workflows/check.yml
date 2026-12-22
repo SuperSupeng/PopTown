@@ -11,7 +11,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install --global pnpm@11.22.0
-      - run: pnpm audit --audit-level=high --registry=https://registry.npmjs.org
+      - run: pnpm audit --audit-level=moderate --registry=https://registry.npmjs.org
   verify:
     runs-on: ubuntu-latest
     steps:
