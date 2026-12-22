@@ -102,10 +102,13 @@ export function accountMail(env, deliver) {
         const message = signInMessage(code, lang)
         const response = await fetch('https://api.resend.com/emails', {
           method: 'POST',
-          redirect: 'error',
+          // Earlier Workers reject 'error' even before sending the request.
+          // Never follow a redirect with a credential or code. All 3xx fail below.
+          redirect: 'manual',
           signal: AbortSignal.timeout(10000),
           headers: {
             Authorization: 'Bearer ' + apiKey,
+            'User-Agent': 'PopTown/0.1',
             'Content-Type': 'application/json',
             'Idempotency-Key': 'pt-login-' + challenge,
           },

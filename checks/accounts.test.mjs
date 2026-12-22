@@ -248,7 +248,7 @@ test('the transactional email adapter uses only the provider endpoint and keeps 
   const [endpoint, init] = mock.mock.calls[0].arguments
   const message = JSON.parse(init.body)
   assert.equal(endpoint, 'https://api.resend.com/emails')
-  assert.equal(init.redirect, 'error')
+  assert.equal(init.redirect, 'manual')
   assert.equal(init.method, 'POST')
   assert.ok(init.headers['Idempotency-Key'])
   assert.ok(!message.subject.includes(code))

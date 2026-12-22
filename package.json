@@ -1,6 +1,6 @@
 {
   "name": "poptown",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A multiplayer pixel town for making things, opening resident shops and sharing work across towns.",
   "license": "Apache-2.0",
   "type": "module",

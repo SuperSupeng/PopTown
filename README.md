@@ -4,7 +4,7 @@ PopTown is a multiplayer pixel town where visitors make things for each other. S
 
 [Visit PopTown](https://poptown.darren-su.com/) · [中文版](./README.zh-CN.md) · [Architecture](./ARCHITECTURE.md) · [Contributing](./CONTRIBUTING.md)
 
-[v0.1.1 · Release notes](./CHANGELOG.md)
+[v0.1.2 · Release notes](./CHANGELOG.md)
 
 ## Try it with two people
 

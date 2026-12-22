@@ -2,6 +2,12 @@
 
 The first public series is 0.1.x. Patch releases preserve room data and deployed interfaces. Minor releases may change early interfaces and must document any required migration. Version 1.0 will mark a stable compatibility commitment.
 
+## v0.1.2
+
+Fixed sign-in email delivery on Cloudflare Workers. The mailer rejects redirects without forwarding credentials or verification codes. A regression test runs the adapter against an isolated provider in the pinned Workers runtime. No schema or frontend changes are required.
+
+修复 Cloudflare Workers 发送登录邮件失败的问题。发信服务遇到跳转时会停止请求，避免转发密钥或验证码。升级只需更新后端，网页和数据库保持不变。
+
 ## v0.1.1
 
 Sign-in emails now show a single copyable six-digit code, its expiry and safety guidance in Chinese or English. Both HTML and plain text are included. The email loads no external resources. Health checks report the same release version across runtimes. No database changes are required.
