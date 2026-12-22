@@ -105,3 +105,10 @@ docker run -d --name poptown --restart unless-stopped \
 升级前从运行目录使用相同的数据路径配置执行 `node scripts/backup.mjs backup /srv/backups/poptown-001`，更换每次的目录名。定期将快照另存到受保护的位置，并演练恢复。详细步骤见发行包内的 `docs/BACKUP.md`。
 
 回退时停止写入，保留新版数据和日志，将快照用 `node scripts/backup.mjs restore /srv/backups/poptown-001 /srv/poptown/recovered-001` 恢复到新目录，用旧版程序和恢复目录启动。清除或更新两个单文件路径覆盖项，检查就绪、存量作品和双人联机。快照之后的新数据不会自动合并。
+
+
+## 连接数与验收
+
+单进程实时连接上限默认为 768。可用环境变量 `POPTOWN_REALTIME_LIMIT` 设置 1 至 2048 的整数，独立房间仍限 32 人。先评估文件描述符、内存和带宽，再调整生产配置。使用 `node checks/capacity.mjs` 可在本机临时进程中测试 40 个房间各 25 个连接。测试进程显式设置上限 1024，结果只代表回环网络和该测试负载。
+
+账号需配置邮件服务。将 `POPTOWN_OPERATOR_EMAIL` 放入服务端环境变量，使用该邮箱登录后可在镇民护照处理本房间举报。参阅[管理与体验测试说明](./CLOUDFLARE.md)。旧版未登记的分镇需要先用原身份进入，再导出或注销，并逐一核对资料。设备本地的草稿需另存。

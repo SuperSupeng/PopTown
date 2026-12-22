@@ -28,6 +28,8 @@ async function json(path, headers) {
 async function verify() {
   const ready = await json('/readyz')
   assert.ok(ready.ok && ready.store === 'ready', 'Storage unavailable')
+  assert.ok(!['failed', 'pending'].includes(ready.recovery), 'Recovery check incomplete')
+  if (process.argv.includes('--recovery')) assert.equal(ready.recovery, 'verified')
   const health = await json('/api/health')
   assert.ok(health.ok && health.version === ready.version, 'Inconsistent backend')
   if (process.argv.includes('--release')) assert.equal(ready.version, version)

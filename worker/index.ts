@@ -1,3 +1,4 @@
+import { drillName, restoreSample, verifyRestore } from './recovery'
 import { version } from '../shared/version.mjs'
 import { isCloudRequest, isRoomRequest, isSocket } from '../shared/routes.mjs'
 import { DurableObject } from 'cloudflare:workers'
@@ -26,6 +27,7 @@ const missing = () => fail(404, 'Not found')
 // default room only. Hibernatable WebSockets let idle rooms sleep without
 // accruing active compute duration.
 export class PopTownRoomDO extends DurableObject<Env> {
+  private recovery: 'disabled' | 'pending' | 'verified' | 'failed' = 'disabled'
   private readonly db: RoomDatabase
   private readonly api: ReturnType<typeof roomHandler>
   private readonly bay: ReturnType<typeof createBayHub>
@@ -38,6 +40,11 @@ export class PopTownRoomDO extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
+    const enabled = (env as Env & { POPTOWN_RECOVERY_DRILL?: string }).POPTOWN_RECOVERY_DRILL === 'enabled'
+    if (enabled && ctx.id.equals(env.TOWN_ROOM.idFromName('room:town'))) {
+      this.recovery = 'pending'
+      ctx.waitUntil(this.runRecoveryCheck())
+    }
     this.db = new RoomDatabase(ctx.storage.sql)
     ctx.storage.transactionSync(() => setupRoom(this.db))
     const connect = () => this.db
@@ -64,6 +71,49 @@ export class PopTownRoomDO extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
     this.restoreSockets()
     this.scheduleCleanup()
+  }
+
+  private async runRecoveryCheck() {
+    const storage = this.ctx.storage
+    const key = 'maintenance:release:' + version
+    try {
+      const bookmark = await storage.getCurrentBookmark()
+      const last = await storage.get<{ bookmark: string; status: string; at: number }>(key)
+      if (last?.status === 'verified') {
+        this.recovery = 'verified'
+        return
+      }
+      if (last && Date.now() - last.at < 300000) {
+        this.recovery = 'failed'
+        return
+      }
+      const point = { bookmark: last?.bookmark ?? bookmark, at: Date.now() }
+      await storage.put(key, { ...point, status: 'pending' })
+      const ok = await verifyRestore(() => this.env.TOWN_ROOM.getByName(drillName))
+      this.recovery = ok ? 'verified' : 'failed'
+      await storage.put(key, { ...point, status: this.recovery })
+    } catch {
+      this.recovery = 'failed'
+    }
+    if (this.recovery === 'failed') console.error({ event: 'recovery_drill_failed' })
+  }
+
+  private isCanary() {
+    return this.ctx.id.equals(this.env.TOWN_ROOM.idFromName(drillName))
+  }
+
+  async stageSample(nonce: string) {
+    return restoreSample(this.isCanary(), this.ctx.storage, nonce)
+  }
+
+  async restartSample() {
+    if (!this.isCanary()) throw Error('Recovery canary only')
+    this.ctx.abort('Recovery drill restart')
+  }
+
+  async readSample() {
+    if (!this.isCanary()) throw Error('Recovery canary only')
+    return this.ctx.storage.get<string>('sample')
   }
 
   isOperator(token: string, secret: string): boolean {
@@ -100,6 +150,12 @@ export class PopTownRoomDO extends DurableObject<Env> {
         this.db.prepare('DELETE FROM retire_queue WHERE person=?').run(entry.person)
       } catch {
         failed = true
+        this.ctx.storage.transactionSync(() => {
+          this.db.prepare('DELETE FROM retire_queue WHERE person=?').run(entry.person)
+          this.db
+            .prepare('INSERT OR IGNORE INTO retire_queue(person,space) VALUES(?,?)')
+            .run(entry.person, entry.space)
+        })
         console.error({ event: 'room_cleanup_pending' })
       }
     }
@@ -188,7 +244,14 @@ export class PopTownRoomDO extends DurableObject<Env> {
     if (path === '/readyz') {
       this.db.prepare('SELECT 1 FROM cups LIMIT 1').get()
       return Response.json(
-        { ok: true, store: 'ready', runtime: 'cloudflare', hibernation: true, version },
+        {
+          ok: true,
+          store: 'ready',
+          runtime: 'cloudflare',
+          hibernation: true,
+          version,
+          recovery: this.recovery,
+        },
         { headers: { 'Cache-Control': 'no-store' } },
       )
     }

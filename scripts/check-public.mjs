@@ -97,11 +97,12 @@ for (const file of files) {
   const text = readFileSync(file, 'utf8')
   // Report filenames only. This is a guard against accidental inclusion, not a secret scanner.
   if (
-    /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:ghp_|github_pat_|sk-proj-)[a-zA-Z0-9_-]{30,}|AKIA[A-Z0-9]{16}/.test(
+    /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:ghp_|github_pat_|sk-proj-|re_)[a-zA-Z0-9_-]{30,}|AKIA[A-Z0-9]{16}/.test(
       text,
     )
   )
     errors.push('Possible credential: ' + file)
+  if (/\b[\w.+-]+@(?:gmail|outlook|icloud)\.com\b/i.test(text)) errors.push('Personal email in project: ' + file)
   if (!file.endsWith('.md')) continue
   if (/(?:\/Users\/[^/\s]+\/|[A-Za-z]:\\Users\\|\.private\/|\.art-sources\/)/.test(text))
     errors.push('Local reference: ' + file)

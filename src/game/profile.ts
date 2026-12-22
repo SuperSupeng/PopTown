@@ -50,7 +50,7 @@ export function loadProfile(): SavedProfile {
 
 export function firstVisit(search: string, hash: string) {
   const query = new URLSearchParams(search)
-  if (hash || [...query.keys()].some((k) => !['lang', 'space'].includes(k))) return false
+  if (hash || [...query.keys()].some((k) => !['lang', 'space', 'playtest'].includes(k))) return false
   try {
     return (
       !localStorage.getItem('poptown.welcomed') &&

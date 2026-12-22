@@ -64,29 +64,31 @@ try {
     assert.ok(await page.locator('.west-tools').evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
     return page
   }
+  const declined = await browser.newPage({ viewport: { width: 320, height: 640 }, locale: 'zh-CN' })
   const invited = await browser.newPage({ viewport: { width: 360, height: 740 }, locale: 'zh-CN' })
   const requests = []
-  invited.on('request', (r) => {
-    if (r.url().includes('/care-api')) requests.push(r)
-  })
-  await invited.goto(url + '&playtest=1')
-  await button(invited, '直接游玩，不参加').click()
-  await button(invited, '取个昵称').waitFor()
+  for (const p of [declined, invited])
+    p.on('request', (r) => {
+      if (r.url().includes('/care-api')) requests.push(r)
+    })
+  await declined.goto(url + '&playtest=1')
+  await button(declined, '直接游玩，不参加').click()
+  await button(declined, '取个昵称').waitFor()
   assert.equal(requests.length, 0)
-  await invited.reload()
+  await declined.close()
+  await invited.goto(url + '&playtest=1')
   await button(invited, '我不会编程，参加').click()
   await button(invited, '取个昵称').waitFor()
   assert.equal(requests.length, 1)
-  const connected = () =>
-    invited.waitForEvent('websocket', { predicate: (ws) => ws.url().includes('/bay-live') })
-  const resumed = connected()
+  const resumed = invited
+    .waitForEvent('websocket', { predicate: (ws) => ws.url().includes('/bay-live') })
+    .then((ws) =>
+      ws.waitForEvent('framereceived', { predicate: (event) => /welcome|room/.test(String(event.payload)) }),
+    )
   await invited.context().setOffline(true)
   await invited.waitForFunction(() => navigator.onLine === false)
   await invited.context().setOffline(false)
-  const socket = await resumed
-  await socket.waitForEvent('framereceived', {
-    predicate: (event) => String(event.payload).includes('welcome') || String(event.payload).includes('room'),
-  })
+  await resumed
   await invited.close()
   console.log('PASS playtest choice, declined telemetry and offline reconnect')
   const desk = await device(1280, 840)

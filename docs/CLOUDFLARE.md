@@ -43,7 +43,7 @@ pnpm deploy:worker
 pnpm deploy:pages --project-name my-town --branch main
 ```
 
-将命令中的 `my-town` 和 `main` 换成自己的 Pages 项目和生产分支。Pages 只接收 `cloudflare/pages/build/`，其中包含网关 `_worker.js`。持续集成可以创建 GitHub 发行版，生产部署单独执行。
+将命令中的 `my-town` 和 `main` 换成自己的 Pages 项目和生产分支。Pages 只接收 `cloudflare/pages/build/`，其中包含网关 `_worker.js`。生产部署默认关闭。首次部署请先按上面的命令完成绑定和验证。
 
 - 只读巡检可请求自己站点的 `/readyz`，确认 `store` 为 `ready`，`runtime` 为 `cloudflare`，`version` 与发行版一致。
 - `pnpm check:cloudflare https://town.example.org` 用于获授权的测试站点。它会创建随机房间并写入测试数据，部分订单、信件与合玩进度会保留。
@@ -55,3 +55,24 @@ pnpm deploy:pages --project-name my-town --branch main
 `/town?space=river` 对应 `room:river`。房间名允许 1 到 48 位英文字母、数字、短横线和下划线，省略后进入 `town`。房间名用于分组，知道名称的人都能加入。主街固定使用公共对象，漂流港只在公共入口处理经玩家选择的作品。
 
 实时连接支持休眠。唤醒时按连接附件恢复状态，定时任务由对象的 alarm 驱动。长期作品与订单写入数据库，临时在线状态和游戏进度仍可能随断线或版本更新重置。详见[架构说明](../ARCHITECTURE.md)。
+
+
+## 发布与巡检权限
+
+原仓库的自动发布只接受主分支上标题为 `Release PopTown v版本号` 的提交。依赖审计、构建、独立安装、浏览器测试、千连接测试和本地边缘验证都要通过。发布会校验提交和压缩包摘要，并拒绝覆盖同名标签。
+
+启用自动部署前，在 GitHub 的 production 环境限制允许发布的分支。只为部署任务配置 `CLOUDFLARE_ACCOUNT_ID` 与最小范围的 `CLOUDFLARE_API_TOKEN`。在仓库变量中将 `POPTOWN_DEPLOY` 设为 `enabled`。部署会再次核对主分支与标签，先更新 Worker 并检查健康状态，再更新 Pages，最后复查入口。若中途失败，先查看实际部署版本再决定回退哪一侧。分叉仓库需替换项目、域名与仓库条件，避免误操作原站。
+
+原仓库的可用性工作流每半小时安排一次巡检，也可手动运行。检查存储、版本、邮件配置、页面入口、脚本、安全响应头与 WebSocket 握手。检查失败会在 Actions 标红，请为值班账号配置工作流失败通知并验证送达。巡检不会发送验证码或发布作品。邮件配置检查不能代替真实收信验证。
+
+## 恢复演练
+
+先确认原有 Durable Object 命名空间和身份密钥能找回。在 Worker 设置 `POPTOWN_RECOVERY_DRILL=enabled` 后，每个版本首次启动公共镇时记录该对象的恢复书签。独立测试对象使用随机样本验证写入、变更、回到原书签、重启和重新读取。测试对象使用固定名称，外部请求无法选择恢复目标。执行 `node scripts/probe.mjs https://town.example.org --mail --release --recovery` 时，只有读回原值才能通过。检查结果记录在公共镇，演练失败可在排查后等待五分钟并重新启动实例。
+
+书签有保留期限，演练不复制任何用户内容。它不能替代独立备份、分房间恢复或密钥保管。出现真实事故时先停止相关写入，保存当前状态，按房间核对恢复时间及登录、注销、设备撤销记录。先在隔离实例检查一致性，特别是撤销或注销过的身份。确认影响范围和数据丢失窗口后再切换。参考 [Cloudflare 的 SQLite 恢复说明](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#point-in-time-recovery)。
+
+## 管理与体验测试
+
+将 `POPTOWN_OPERATOR_EMAIL` 作为服务端私密配置保存。只允许经过该邮箱验证的有效账号处理举报。未配置时关闭审核权限。登录后在「我的 → 镇民护照 → 举报、申诉与体验测试」查看当前房间的记录。管理员不能处理自己提交的举报或自己的作品。举报只覆盖最近的公开杯子、作品和小店。限发七天，申诉不延长时间。解除限发后，店主与杯子作者自行决定是否重新发布。
+
+可给志愿者使用 `/town?lang=zh&space=trial&playtest=1`。只有主动参加者计入统计。首次创作从参加时计时，分享指复制分享内容，互动指与其他身份发生接续或下单，稍后查看回执指收到接续至少一分钟后再读取。统计按房间身份去重，不能判断双方是否陌生或分享是否被打开。编程经验由参与者自报。退出后清除本房间记录，过期数据在下次相关操作时清理。

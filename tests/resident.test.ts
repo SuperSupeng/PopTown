@@ -46,6 +46,8 @@ afterEach(() => {
 })
 it('shows a first arrival only for casual visits, never on shared work, event or blueprint links', () => {
   expect(firstVisit('?lang=zh&space=m', '')).toBe(true)
+  expect(firstVisit('?lang=zh&space=m&playtest=1', '')).toBe(true)
+  expect(firstVisit('?playtest=1&living=home', '')).toBe(false)
   for (const key of ['cup', 'piece', 'living', 'play', 'place', 'trail', 'harbor', 'tour'])
     expect(firstVisit('?lang=en&' + key + '=any', '')).toBe(false)
   expect(firstVisit('', '#blueprint=example')).toBe(false)
