@@ -23,7 +23,9 @@ export default function AccountPanel({
   guest?: () => void
 }) {
   const t = (z: string, e: string) => (lang === 'zh' ? z : e)
-  const registered = !expired && signedIn()
+  // An identity switch always reloads the document. Re-running the guest
+  // storage probe during sign-out can create a new bearer before navigation.
+  const [registered] = useState(() => !expired && signedIn())
   const [user, setUser] = useState<Account>()
   const [options, setOptions] = useState<Options>()
   const [email, setEmail] = useState('')

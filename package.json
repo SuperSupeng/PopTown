@@ -43,7 +43,7 @@
     "@vitejs/plugin-react": "^4.5.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
-    "vitest": "^3.1.4",
+    "vitest": "4.1.12",
     "wrangler": "^4.176.0"
   },
   "engines": {

@@ -105,6 +105,13 @@ try {
   await button(replacement, '退出登录').click()
   await Promise.all([replacement.waitForEvent('load'), button(replacement, '确认退出').click()])
   await button(replacement, '取个昵称').waitFor()
+  assert.equal(
+    (await replacement.context().cookies(origin)).some((c) => c.name === 'pt_session_local'),
+    false,
+  )
+  await me(replacement).click()
+  await button(replacement, '游客 · 登录或注册').waitFor()
+  assert.notEqual(await replacement.getByLabel('昵称', { exact: true }).inputValue(), '云游画家')
   const direct = await browser.newPage()
   await direct.goto(url + '&living=home')
   await direct.getByRole('dialog').first().waitFor()
