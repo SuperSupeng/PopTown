@@ -2,6 +2,12 @@
 
 The first public series is 0.1.x. Patch releases preserve room data and deployed interfaces. Minor releases may change early interfaces and must document any required migration. Version 1.0 will mark a stable compatibility commitment.
 
+## v0.1.1
+
+Sign-in emails now show a single copyable six-digit code, its expiry and safety guidance in Chinese or English. Both HTML and plain text are included. The email loads no external resources. Health checks report the same release version across runtimes. No database changes are required.
+
+登录邮件新增中英文排版，验证码可以整段复制，保留纯文本版本。无需迁移数据。
+
 ## v0.1.0
 
 This first open-source edition lets a resident make a cup, leave a private letter, open a shop, and return to see what another resident made with their work.

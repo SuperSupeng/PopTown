@@ -1,3 +1,4 @@
+import { version } from '../shared/version.mjs'
 import {profileAvatars,profileMoods} from '../shared/passport.mjs'
 import { check, RequestError } from './request-error.mjs'
 import { commandKey, sessionCommands, validateInput } from './commands.mjs'
@@ -555,7 +556,7 @@ export function createMainWorld({
         result: {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: 'poptown-mcp', version: '0.1.0' },
+          serverInfo: { name: 'poptown-mcp', version },
         },
       }
     }
@@ -949,7 +950,7 @@ export function createMainWorld({
         return deny(415, 'Expected JSON')
     }
     if (req.method === 'GET' && path === '/api/health') {
-      sendJson(res, 200, { ok: true, town: 'PopTown', version: '0.1.0', mcp: agentMode })
+      sendJson(res, 200, { ok: true, town: 'PopTown', version, mcp: agentMode })
       return true
     }
 

@@ -256,3 +256,33 @@ test('the transactional email adapter uses only the provider endpoint and keeps 
   assert.deepEqual(message.to, [email])
   assert.ok(!init.body.includes('test-transport'))
 })
+
+test('sign-in mail uses one copyable six-digit code in each language and body format', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('{}'))
+  const mail = accountMail({
+    POPTOWN_IDENTITY_KEY: randomBytes(32).toString('hex'),
+    RESEND_API_KEY: 'test-transport',
+    POPTOWN_MAIL_FROM: 'test@example.org',
+  })
+  for (const lang of ['zh', 'en']) {
+    const code = '003721'
+    const challenge = randomUUID()
+    await mail.send({ email, code, challenge, lang })
+    const init = fetchMock.mock.calls.at(-1).arguments[1]
+    const message = JSON.parse(init.body)
+    assert.equal(init.headers['Idempotency-Key'], 'pt-login-' + challenge)
+    assert.equal(message.subject.includes(code), false)
+    assert.match(message.html, lang === 'en' ? /lang="en"/ : /lang="zh-CN"/)
+    assert.match(message.html, />003721<\//)
+    assert.doesNotMatch(message.html, /<img|<script|<a\s|https?:|url\(/i)
+    for (const body of [message.text, message.html]) {
+      assert.equal(body.split(code).length, 2)
+      assert.match(body, lang === 'en' ? /10 minutes/ : /10 分钟/)
+      assert.ok(!body.includes(challenge) && !body.includes(email))
+    }
+  }
+  for (const code of ['12<em>', '0000000', 123456, null]) {
+    await assert.rejects(mail.send({ email, code, challenge: randomUUID(), lang: 'zh' }))
+  }
+  assert.equal(fetchMock.mock.callCount(), 2)
+})

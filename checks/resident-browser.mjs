@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { accountMail } from '../server/account-mail.mjs'
+import { accountMail, signInMessage } from '../server/account-mail.mjs'
 import { createSite } from '../server/site.mjs'
 
 const load = createRequire(resolve(process.env.POPTOWN_BROWSER_DIR || '.', 'package.json'))
@@ -29,6 +29,21 @@ try {
   const origin = 'http://127.0.0.1:' + site.server.address().port
   const url = origin + '/town?lang=zh&space=river'
   browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const preview = await browser.newPage()
+  for (const width of [320, 375, 1024]) {
+    await preview.setViewportSize({ width, height: 720 })
+    for (const lang of ['zh', 'en']) {
+      const digits = '003721'
+      await preview.setContent(signInMessage(digits, lang).html)
+      const pin = preview.getByText(digits, { exact: true })
+      assert.equal(await pin.innerText(), digits)
+      assert.ok(await pin.evaluate((el) => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 48))
+      assert.ok(await preview.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      assert.equal(await preview.locator('img, a, script').count(), 0)
+    }
+  }
+  await preview.close()
+  console.log('PASS Chinese and English email layouts at 320, 375 and 1024px')
   const button = (page, name) => page.getByRole('button', { name, exact: true })
   const me = (page) => button(page, '我的 · 个人资料和镇民护照')
   async function device(width, height) {
