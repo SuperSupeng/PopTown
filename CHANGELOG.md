@@ -2,6 +2,20 @@
 
 The first public series is 0.1.x. Patch releases preserve room data and deployed interfaces. Minor releases may change early interfaces and must document any required migration. Version 1.0 will mark a stable compatibility commitment.
 
+## v0.4.0
+
+All 15 public interiors now have their own layout and hands-on activities. Pick a desk, work alongside another resident and keep a private checklist. Meditate on a cushion, sound the bowl, shape a vase, play a melody with keys 1–8 or tap the cards at a shared table.
+
+Characters take the last step to a chair and stand back up in the aisle. Hands follow the keyboard and the punching bag reacts to contact. Breathing continues after the four guided rounds. Movement, E or Escape lets you leave an activity.
+
+Upgrade the web assets and server together. No data migration is needed. Office goals are visible to other people in the room. Checklist text stays in the current browser tab.
+
+15 个公共空间各自有了新的布景和玩法。选个工位，和同伴一起专注，也可以给自己写便签。坐上蒲团静坐、敲磬，去陶艺坊拉坯，按数字键 1–8 弹琴，或在桌游室和朋友翻牌。
+
+人物会从过道走到座位，起身时再走回来。手会跟着琴键移动，击中沙袋时沙袋会回弹。四轮引导结束后，静坐的角色仍会自然呼吸。移动、按 E 或 Esc 都能结束当前动作。
+
+请同时升级网页和服务端，无需迁移数据。专注目标在同一房间内公开，私人便签只保留在当前浏览器标签页。
+
 ## v0.3.0
 
 Press **V** or tap your character to switch between the map and street level without losing your route. The new camera reduces stretching at the edges of wide screens and keeps doors, signs and residents in proportion as you turn. Walking animations follow the distance traveled.

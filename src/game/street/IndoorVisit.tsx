@@ -4,6 +4,7 @@ import type { Lang, TownActor, TimeOfDay } from '../../../shared/street'
 import type { Destination } from '../../packs/districts'
 import { getWorld, getSigns, worldLaunch, type ShopSign } from '../living/worldClient'
 import { DecorEditor } from '../living/DecorEditor'
+import type { RoomDay } from './interior/session'
 import { hasInterior } from './interior/layout'
 
 const Interior = lazy(() => import('./interior/Interior'))
@@ -17,6 +18,7 @@ class RoomBoundary extends Component<{ children: ReactNode; fallback: ReactNode 
   }
 }
 type Props = {
+  day: RoomDay
   site: Destination
   placeId?: string
   label: string
@@ -27,7 +29,18 @@ type Props = {
   onUse: () => void
   onExit: () => void
 }
-export default function IndoorVisit({ site, placeId, label, me, lang, phase, paused, onUse, onExit }: Props) {
+export default function IndoorVisit({
+  day,
+  site,
+  placeId,
+  label,
+  me,
+  lang,
+  phase,
+  paused,
+  onUse,
+  onExit,
+}: Props) {
   const [shops, setShops] = useState<ShopSign[]>([])
   const [id, select] = useState(placeId)
   const [ready, setReady] = useState(false)
@@ -108,6 +121,8 @@ export default function IndoorVisit({ site, placeId, label, me, lang, phase, pau
           }
         >
           <Interior
+            key={shop?.id ?? site}
+            day={day}
             site={site}
             {...{ me, lang, phase, label, onExit }}
             paused={paused || !!panel}

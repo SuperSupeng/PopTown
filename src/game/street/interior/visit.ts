@@ -1,3 +1,4 @@
+import type { Station } from './rooms'
 import type { Point } from '../../../packs/walk-map'
 import type { Player } from '../streetActors'
 import { StreetJourney } from '../streetJourney'
@@ -13,6 +14,7 @@ export const actions = {
   shelf: ['翻翻书', 'Read a book'],
   plant: ['浇水', 'Water plant'],
   rug: ['坐在地毯上', 'Sit on rug'],
+  station: ['互动', 'Use'],
   rise: ['起身', 'Stand up'],
 }
 export const replies = {
@@ -27,6 +29,7 @@ export class Visit {
   readonly player: Player = { ...welcome, facing: 'up', step: 0 }
   readonly journey: StreetJourney
   readonly unlit = new Set<number>()
+  station?: Station
   seated?: Fixture
   active?: Fixture
   message?: keyof typeof replies
@@ -35,7 +38,7 @@ export class Visit {
 
   constructor(
     readonly plan: Floorplan,
-    private controls: { onExit(): void; onUse(): void },
+    private controls: { onExit(): void; onUse(): void; onStation?(spot?: Station): void },
   ) {
     this.journey = new StreetJourney(this.player, plan.paths, 10)
   }
@@ -45,6 +48,11 @@ export class Visit {
     updateHeading(this.player, undefined, 0)
   }
   private stand() {
+    if (this.station) {
+      this.player.facing = 'down'
+      this.station = undefined
+      this.controls.onStation?.(undefined)
+    }
     this.seated = this.active = this.message = undefined
   }
   private use(target: IndoorTarget) {
@@ -56,6 +64,12 @@ export class Visit {
     if (target.key === 'counter') {
       this.player.facing = 'up'
       return this.controls.onUse()
+    }
+    if (target.key === 'station') {
+      this.player.facing = 'up'
+      if (target.spot.act !== 'make' && target.spot.act !== 'play') this.station = target.spot
+      this.controls.onStation?.(target.spot)
+      return
     }
     const f = target.item
     if (f.kind === 'chair' || f.kind === 'rug') {
@@ -74,14 +88,18 @@ export class Visit {
     }
   }
   get action() {
-    if (this.seated) return 'rise'
+    if (this.seated || this.station) return 'rise'
     const target = this.plan.nearby(this.player)
     return target?.key === 'fixture' ? target.item.kind : target?.key
   }
   interact() {
-    if (this.seated) return this.stand()
+    if (this.seated || this.station) return this.stand()
     const near = this.plan.nearby(this.player)
     if (near) this.walk(near.at, near)
+  }
+  approach(spot: Station) {
+    const target = this.plan.targets.find((t) => t.key === 'station' && t.spot === spot)
+    if (target) this.walk(target.at, target)
   }
   walk(point: Point, target = this.plan.select(point)) {
     this.stand()

@@ -429,6 +429,22 @@ try {
     await b.click('.west-tools [aria-expanded=false]')
     await b.click('.street-destinations button', building)
     await b.wait('.indoor:not([hidden])')
+    await b.click('.room-primary')
+    if (zone === 'commons') {
+      await b.wait('.room-dock[data-act=read]')
+      b.pointer('.indoor canvas', 'pointerdown', 226 / 816, 385 / 612)
+      await b.until(() => b.w.localStorage.getItem('bay.book.0') === '2', 'turn page from chair')
+      assert.equal(b.w.localStorage.getItem('bay.book.0'), '2')
+    } else {
+      await b.wait('.room-dock[data-act=breathe]')
+      b.pointer('.indoor canvas', 'pointerdown', 408 / 816, 225 / 612)
+      await b.tick(88)
+      assert.ok(b.one('.room-dock[data-act=breathe]'))
+      await b.until(() => b.one('.room-dock').textContent.includes('呼气'), 'guided breath')
+    }
+    assert.equal(b.one('dialog[open]'), null)
+    b.key('KeyE')
+    await b.until(() => !b.one('.room-dock'), 'stand up without leaving')
     await b.click('.indoor-use')
     await b.wait('dialog[open]')
     await b.click('dialog .pt-modal-close')
@@ -450,6 +466,56 @@ try {
   assert.ok(!direct.one('.indoor'))
   direct.close()
   console.log('PASS retained memories after reload and direct activity links')
+  // A second visitor can choose a free computer or join the first
+  // visitor's end time. The server, not the local simulation, owns seats.
+  const office = async (token) => {
+    const visitor = await page(token, 390, 844, '&trail=office')
+    await visitor.click('dialog[open] .pt-modal-close')
+    await visitor.wait('[data-district=commons] .eye-toggle:not(:disabled)')
+    await visitor.click('.west-tools [aria-expanded=false]')
+    await visitor.click('.street-destinations button', /共享办公室/)
+    await visitor.wait('.indoor[data-room=office]:not([hidden])')
+    await visitor.tick(6)
+    return visitor
+  }
+  const host = await office(owner)
+  host.pointer('.indoor canvas', 'pointerdown', 408 / 816, 211 / 612)
+  const input = await host.wait('.room-dock[data-act=plan] input')
+  Object.getOwnPropertyDescriptor(host.w.HTMLInputElement.prototype, 'value').set.call(input, '读两页')
+  input.dispatchEvent(new host.w.Event('input', { bubbles: true }))
+  await host.click('.room-dock button', /钉上去/)
+  await host.wait('.room-note button')
+  host.pointer('.indoor canvas', 'pointerdown', 622 / 816, 425 / 612)
+  await host.wait('.room-dock[data-act=work]')
+  await host.click('.room-note button', /读两页/)
+  await host.wait('.room-note [aria-pressed=true]')
+  await host.click('.room-dock button', /^5 分钟/)
+  const timer = (visitor) => JSON.parse(visitor.w.sessionStorage.getItem('poptown.desk.flow.timer'))
+  await host.until(() => timer(host)?.desk === 3, 'chosen desk')
+  const partner = await office(guest)
+  partner.pointer('.indoor canvas', 'pointerdown', 622 / 816, 425 / 612)
+  await partner.click('.room-dock button', /一起收工/)
+  await partner.until(() => timer(partner)?.end === timer(host).end, 'joined timer')
+  assert.notEqual(timer(partner).desk, timer(host).desk)
+  assert.equal(partner.w.sessionStorage.getItem('poptown.desk.flow.notes'), null)
+  assert.ok(!JSON.stringify(partner.packets).includes('读两页'))
+  await host.until(
+    () =>
+      host.packets.some(
+        (m) => m.type === 'room' && m.people.filter((p) => p.end === timer(host).end).length === 2,
+      ),
+    'both focusing',
+  )
+  host.key('Escape')
+  await host.until(() => !host.one('.room-dock'), 'leave the desk')
+  assert.ok(timer(host).end > Date.now())
+  assert.equal(host.one('dialog[open]'), null)
+  await partner.click('.room-dock button', /结束专注/)
+  await partner.until(() => !timer(partner), 'end one timer')
+  assert.ok(timer(host).end > Date.now())
+  host.close()
+  partner.close()
+  console.log('PASS live office desks, synchronous focus, independent leave and end')
   assert.deepEqual(failures, [])
 } finally {
   for (const w of sessions) w.close()

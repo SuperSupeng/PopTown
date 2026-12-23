@@ -1,3 +1,5 @@
+import type { Destination } from '../../../packs/districts'
+import { flooring } from './floors'
 import type { Context } from '../streetActors'
 import type { Decor, Fixture, FurnitureKind } from './layout'
 
@@ -157,10 +159,11 @@ function fallbackWall(c: Context) {
   box(c, '#335757', 293, 54, 230, 115)
   diamond(c, light, 407, 99, 28)
 }
-export function backdrop(c: Context, palette: Palette, wall: HTMLImageElement) {
+export function backdrop(c: Context, palette: Palette, wall: HTMLImageElement, site?: Destination) {
   box(c, '#221420', 0, 0, 816, 612)
   boards(c, palette)
-  runner(c, palette)
+  if (site) flooring(c, site)
+  else runner(c, palette)
   if (ready(wall)) c.drawImage(wall, 24, 10, 768, 216)
   else fallbackWall(c)
   for (const x of [24, 581]) {
@@ -203,6 +206,7 @@ export function backdrop(c: Context, palette: Palette, wall: HTMLImageElement) {
     box(c, i ? shade : wood, 353, 556 + i * 17, 110, 14)
     box(c, gold, 353, 556 + i * 17, 110, 2)
   }
+  if (site) return
   box(c, '#41172260', 279, 234, 261, 41)
   box(c, '#41172240', 284, 234, 251, 44)
 }

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { timeLeft as clock, suits as pieces, type RoomDay } from './street/interior/session'
 import { desks } from '../packs/neighborhoods'
 import { planGrace, type BoardPlan } from './boardPlans'
 import { useScout } from './useTownScout'
@@ -17,6 +19,7 @@ import './townDay.css'
 
 export type DayPanel = RoomKey | 'letter' | 'friends' | { person: Resident }
 type Props = {
+  children?: (session: RoomDay) => ReactNode
   life: TownLife
   me: TownActor
   lang: Lang
@@ -87,13 +90,8 @@ const activities: Record<Destination, [string, string]> = {
   lighthouse: ['看灯塔', 'Enjoying the view'],
   gate: ['散步', 'Strolling'],
 }
-const clock = (left: number) => {
-  const sec = Math.max(0, Math.ceil(left / 1000))
-  return [Math.floor(sec / 60), sec % 60].map((n) => String(n).padStart(2, '0')).join(':')
-}
 const when = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
-const pieces = ['🍓', '🍋', '🌿', '🍄', '🍑', '🌸', '🌙', '⭐']
 const zones = Object.keys(zoneNames) as Zone[]
 const diaryFor = (time: number) => 'poptown.bay.diary.' + space + '.' + new Date(time).toDateString()
 function progress(diaryKey: string): Destination[] {
@@ -106,6 +104,7 @@ function progress(diaryKey: string): Destination[] {
 }
 
 export default function TownDay({
+  children,
   life,
   me,
   lang,
@@ -286,10 +285,16 @@ export default function TownDay({
       ))}
     </>
   )
-  const start = (until: number) => {
+  function stopFocus() {
+    focusEnded(end)
+    setEnd(0)
+    setTask('')
+  }
+  const start = (until: number, seat = selected, goal = intent) => {
+    if (end || until <= Date.now()) return
     tick(Date.now())
-    if (selected >= 0) pickDesk(selected)
-    setTask(intent.trim() || l('安静办公', 'Quiet work'))
+    if (seat >= 0) pickDesk(seat)
+    setTask(goal.trim().slice(0, 56) || l('安静办公', 'Quiet work'))
     focusStarted(until)
     setEnd(until)
     finish(false)
@@ -315,6 +320,20 @@ export default function TownDay({
   const intro = next ? next[zh ? 1 : 2] : l('今天的回信', 'A reply')
   return (
     <>
+      {children?.({
+        now,
+        end,
+        task,
+        seat: end ? (assigned ?? desk) : selected,
+        occupied,
+        focused,
+        finished,
+        online: !!id,
+        start: (seat, until, goal) => start(until, seat, goal),
+        stop: stopFocus,
+        board,
+        play,
+      })}
       <TownFestival
         lang={lang}
         area={area}
@@ -582,15 +601,7 @@ export default function TownDay({
                     <small>
                       {l('关上窗口后继续计时。', 'The timer keeps running when you close this panel.')}
                     </small>
-                    <button
-                      onClick={() => {
-                        focusEnded(end)
-                        setEnd(0)
-                        setTask('')
-                      }}
-                    >
-                      {l('结束专注', 'End focus')}
-                    </button>
+                    <button onClick={stopFocus}>{l('结束专注', 'End focus')}</button>
                   </div>
                 ) : (
                   <>

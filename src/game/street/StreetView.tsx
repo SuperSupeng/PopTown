@@ -716,24 +716,6 @@ export default function StreetView({
           </button>
         )}
       </main>
-      {inside && (
-        <IndoorVisit
-          key={inside + (placeId ?? '')}
-          placeId={placeId}
-          site={inside}
-          me={me}
-          label={label(inside)}
-          lang={lang}
-          phase={timeOfDay}
-          paused={blocked}
-          onExit={() => {
-            setPlaceId(undefined)
-            setInside(undefined)
-            requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }))
-          }}
-          onUse={() => activate(inside)}
-        />
-      )}
       {life && (
         <div className="town-actions">
           <TownTrail
@@ -760,7 +742,26 @@ export default function StreetView({
           plans={plans}
           presence={venue || inside || (modalOpen ? shop : undefined)}
           hidden={!!inside || menu || modalOpen || livingOpen || trailOpen || status !== 'ready'}
-        />
+        >
+          {(day) =>
+            inside && (
+              <IndoorVisit
+                key={inside + (placeId ?? '')}
+                {...{ placeId, day, me, lang }}
+                site={inside}
+                label={label(inside)}
+                phase={timeOfDay}
+                paused={blocked}
+                onExit={() => {
+                  setPlaceId(undefined)
+                  setInside(undefined)
+                  requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }))
+                }}
+                onUse={() => activate(inside)}
+              />
+            )
+          }
+        </TownDay>
       )}
     </>
   )

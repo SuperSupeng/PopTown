@@ -177,3 +177,307 @@
     display: none;
   }
 }
+
+.indoor[data-room] {
+  --highlight: #ffd484;
+  --panel: #482632;
+}
+.indoor[data-room='zen'],
+.indoor[data-room='office'],
+.indoor[data-room='games'] {
+  --highlight: #bde4bc;
+  --panel: #213c3c;
+  background: radial-gradient(ellipse at 50% 38%, #40615a, #14202a 86%);
+}
+.indoor[data-room='arcade'],
+.indoor[data-room='vinyl'],
+.indoor[data-room='stage'] {
+  --highlight: #ddd0ff;
+  --panel: #32264c;
+  background: radial-gradient(ellipse at 50% 44%, #4f3760, #16162a 82%);
+}
+.indoor[data-room] footer .indoor-use {
+  background: transparent;
+  color: var(--ivory);
+  border-color: #ffe2b357;
+}
+.indoor[data-room] .room-primary,
+.indoor .room-dock button[aria-pressed='true'] {
+  color: #322036;
+  background: var(--highlight);
+  border-color: #fff3cd;
+}
+.indoor[data-room] footer div {
+  color: var(--ivory);
+}
+.indoor .focus-count {
+  font: 600 14px/1.4 system-ui;
+  font-variant-numeric: tabular-nums;
+  color: var(--highlight);
+}
+.indoor .room-dock {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--ivory);
+  padding: 8px;
+  gap: 7px;
+  width: min(97%, 880px);
+  max-height: min(34dvh, 220px);
+  flex: none;
+  overflow: auto;
+  background: var(--panel);
+  border: 2px solid #ffdd9d6b;
+  border-radius: 14px;
+  box-shadow:
+    0 5px 0 #1c0f1a55,
+    inset 0 0 0 3px #ffffff06;
+  font: 600 14px/1.5 system-ui;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.room-dock :is(button, a, input) {
+  appearance: auto;
+  border: 1px solid #ffdfa684;
+  color: var(--ivory);
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 5px 11px;
+  background: #fff5df10;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.room-dock input {
+  max-width: 100%;
+  width: 15em;
+  background: #1b142b77;
+  user-select: text;
+  cursor: text;
+}
+.room-dock input::placeholder {
+  color: #ffeac996;
+  font-weight: 400;
+  font-size: 13px;
+}
+.room-dock input[type='range'] {
+  width: 10em;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.room-dock :is(form, a, .room-note, .room-keys, .room-signals, .room-swatches) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.room-dock .room-note button[aria-pressed='true'] {
+  text-decoration: line-through;
+}
+.room-dock .room-page {
+  flex: 1 1 360px;
+  max-width: 520px;
+  font-weight: 500;
+  line-height: 1.65;
+}
+.room-dock :disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+.room-dock :is(button, a):hover:not(:disabled),
+.room-dock :focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 1px;
+}
+.room-dock progress {
+  accent-color: #93d9b9;
+  width: min(26vw, 200px);
+}
+.room-dock .room-cards,
+.room-dock .room-beads {
+  display: grid;
+  grid-template-columns: repeat(8, 40px);
+  gap: 3px;
+}
+.room-dock .room-cards button,
+.room-dock .room-beads button {
+  padding: 0;
+  font-size: 18px;
+  min-height: 36px;
+}
+.room-dock .room-cards button:disabled {
+  opacity: 1;
+  background: #fff3dd;
+}
+.room-dock .room-beads {
+  grid-template-columns: repeat(5, 29px);
+}
+.room-dock .room-beads button {
+  min-height: 29px;
+  border-radius: 5px;
+}
+.room-dock .room-swatches {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.room-dock .room-swatches button:last-child {
+  flex: 1 0 100%;
+}
+.room-dock .room-keys {
+  gap: 2px;
+}
+.room-dock .room-keys button {
+  padding: 22px 0 4px;
+  width: min(9.6vw, 42px);
+  border-radius: 3px 3px 6px 6px;
+  background: #fff1ce;
+  color: #442334;
+  box-shadow: 0 3px #c29670;
+}
+.room-dock .room-keys button:active {
+  background: #ffbd75;
+  transform: translateY(3px);
+}
+.room-dock .room-signals button {
+  width: 40px;
+  color: #311d28;
+}
+.room-dock .room-signals button[aria-pressed='true'] {
+  opacity: 1;
+  box-shadow: 0 0 8px #fffbab;
+  outline: 3px solid white;
+}
+.room-dock img {
+  width: 49px;
+  height: 36px;
+}
+.room-dock a {
+  padding: 3px 8px;
+  text-decoration: none;
+}
+.room-dock .brew-track {
+  position: relative;
+  width: min(38vw, 220px);
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(to right, #d9a775 55%, #62c795 55% 80%, #ad5942 80%);
+}
+.room-dock .punch {
+  background: linear-gradient(to right, #62c795 16%, #d9a775 16% 84%, #62c795 84%);
+}
+.room-dock .brew-track i {
+  position: absolute;
+  top: -4px;
+  height: 18px;
+  width: 4px;
+  background: #fff7d5;
+  box-shadow: 0 0 0 1px #432134;
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .indoor[data-room]:not([hidden]) {
+    gap: 9px;
+  }
+  .indoor[data-room] header strong {
+    flex: 1 1 auto;
+    text-align: left;
+    padding-left: 5px;
+  }
+  .indoor[data-room] footer button {
+    max-width: 42%;
+    padding-inline: 8px;
+  }
+  .indoor .room-dock {
+    gap: 5px;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .room-dock .room-cards {
+    grid-template-columns: repeat(8, min(10vw, 40px));
+  }
+  .room-dock .room-beads {
+    grid-template-columns: repeat(5, min(8vw, 30px));
+  }
+  .room-dock .room-swatches {
+    width: 115px;
+  }
+  .room-dock .room-swatches button {
+    padding-inline: 5px;
+    min-height: 31px;
+    width: 37px;
+  }
+  .room-dock .room-keys button {
+    width: 9.2vw;
+  }
+}
+@media (max-height: 455px) and (orientation: landscape) and (min-width: 480px) {
+  .indoor:has(.room-dock):not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(185px, 32vw);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'scene title' 'scene controls' 'scene nav';
+    gap: 6px;
+  }
+  .indoor:has(.room-dock) .indoor-frame {
+    grid-area: scene;
+  }
+  .indoor:has(.room-dock) header {
+    grid-area: title;
+  }
+  .indoor:has(.room-dock) footer {
+    grid-area: nav;
+  }
+  .indoor:has(.room-dock) :is(header, footer) {
+    width: 100%;
+    padding: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .indoor:has(.room-dock) :is(header, footer) > * {
+    width: auto;
+    padding: 3px 6px;
+    flex: 0 1 auto;
+    font-size: 12px;
+  }
+  .indoor:has(.room-dock) :is(header strong, footer div) {
+    display: none;
+  }
+  .indoor .room-dock {
+    grid-area: controls;
+    width: 100%;
+    padding: 4px;
+    gap: 5px;
+    max-height: 100%;
+    font-size: 12px;
+  }
+  .room-dock :is(button, input) {
+    padding: 4px;
+    min-height: 31px;
+  }
+  .room-dock .room-cards {
+    grid-template-columns: repeat(4, 34px);
+  }
+  .room-dock .room-beads {
+    grid-template-columns: repeat(5, 24px);
+  }
+  .room-dock .room-keys button {
+    width: 25px;
+  }
+  .room-dock .room-swatches {
+    width: 140px;
+  }
+}
+
+.room-dock select {
+  color: var(--ivory);
+  font: inherit;
+  background: var(--panel);
+  border: 1px solid #ffdfa684;
+  border-radius: 7px;
+  padding: 8px;
+}
