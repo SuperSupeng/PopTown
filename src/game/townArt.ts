@@ -6,7 +6,9 @@ import type { TimeOfDay } from '../../shared/street'
 import { TOWN_SIZE } from '../packs/harbor-town'
 import { distance, type Point } from '../packs/walk-map'
 import { exits, paths, trailSign, zoneNames, type Zone } from '../packs/districts'
-import { residentScale, seated, type Resident, type Neighbor } from './townLife'
+import { residentScale, walkerHeight } from './street/walkCycle'
+import { walkingResident } from './street/residentWalk'
+import { seated, type Resident, type Neighbor } from './townLife'
 import {
   drawPlayer,
   foreground,
@@ -81,27 +83,30 @@ const feet = {
   residents: [244, 500, 757, 1014, 1267, 1521],
 }
 
-export function resident(ctx: Context, sheet: HTMLImageElement, p: Resident, t: number) {
+export function resident(
+  ctx: Context,
+  sheet: HTMLImageElement,
+  p: Resident,
+  t: number,
+  facing = p.facing,
+  scale = residentScale(p.y),
+) {
   const classic = p.sheet === 'residents'
-  // Column zero in the workshop sheets faces the viewer. Only the two
-  // profile poses belong in the walk cycle. Keep the shadow planted.
   const walking = p.route.length > 0
-  const gait = p.stride / (classic ? 10 : 14)
-  const frame = !walking ? (seated(p) ? 3 : 0) : classic ? Math.floor(gait) % 4 : 1 + (Math.floor(gait) % 2)
+  const frame = seated(p) ? 3 : 0
   const foot = feet[p.sheet][p.row]
-  const cx = (classic ? [163, 401, 630, 870] : [157, 426, 687, 948])[frame]
-  const bob = walking
-    ? 1.5 * Math.sin((gait * Math.PI) / (classic ? 2 : 1)) ** 2
-    : 0.5 + 0.5 * Math.sin(t * 3 + p.id)
-  const scale = residentScale(p.y)
+  const cx = classic ? 163 : frame === 3 ? 948 : 157
+  const bob = 0.5 + 0.5 * Math.sin(t * 3 + p.id)
+  const flip = walking ? facing === 'left' : p.flip
   ctx.save()
   ctx.translate(p.x, p.y)
-  ctx.scale(p.flip ? -scale : scale, scale)
+  ctx.scale(flip ? -scale : scale, scale)
   ctx.fillStyle = '#38193477'
   ctx.beginPath()
   ctx.ellipse(-2, -2, 17, 4, 0, 0, Math.PI * 2)
   ctx.fill()
-  if (classic) ctx.drawImage(sheet, cx - 96, foot - 243, 192, 249, -24, -61 - bob, 48, 62)
+  if (walking) walkingResident(ctx, p, facing, sheet, readySheet('walk-north'), foot, scale)
+  else if (classic) ctx.drawImage(sheet, cx - 96, foot - 243, 192, 249, -24, -61 - bob, 48, 62)
   else ctx.drawImage(sheet, cx - 131, foot - 252, 262, 259, -33, -63 - bob, 66, 65)
   // Visitors carry the objects they are using at the counter.
   if (!p.route.length && !seated(p)) {
@@ -146,7 +151,7 @@ function bubble(ctx: Context, p: Point, line: string, occupied: Occupied[], peer
   ctx.font = 'bold 16px system-ui,sans-serif'
   const w = Math.ceil(ctx.measureText(line).width / 2) + 11
   const x = Math.max(w + 3, Math.min(width - w - 3, p.x)),
-    y = Math.max(36, p.y - (peer ? 73 : 67 * residentScale(p.y)))
+    y = Math.max(36, p.y - (peer ? 72 : 67) * residentScale(p.y))
   const left = x - w - 4,
     right = x + w + 4,
     top = y - 34,
@@ -189,8 +194,9 @@ const lantern = new Path2D(
 
 // Wait for the scene and player only. Resident sheets load on their first
 // appearance and a broken optional sprite cannot block entry to town.
-const sheets: Partial<Record<Resident['sheet'], HTMLImageElement>> = {}
-export function readySheet(key: Resident['sheet']) {
+type Sheet = Resident['sheet'] | 'walk-north'
+const sheets: Partial<Record<Sheet, HTMLImageElement>> = {}
+export function readySheet(key: Sheet) {
   const sheet = (sheets[key] ??= picture('/assets/town/' + key + '.webp'))
   return sheet.complete && sheet.naturalWidth ? sheet : undefined
 }
@@ -201,6 +207,7 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
   let lastFrame = 0
   const scene = picture('/assets/town/' + area + '-walk.webp')
   await Promise.all([scene, cast].map((img) => img.decode()))
+  readySheet('walk-north')
   let lighting: TimeOfDay = 'day',
     layer: CanvasImageSource = scene
   let previous: CanvasImageSource | undefined,
@@ -296,10 +303,12 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
           old.x += (target.x - old.x) * alpha
           old.y += (target.y - old.y) * alpha
           followers.set(id, old)
+          ctx.save()
           drawPet(ctx, old, extra.pet, time, d > 3)
+          ctx.restore()
         }
         ctx.translate(p.x, p.y)
-        const scale = peer ? 0.49 : 0.55
+        const scale = 0.49 * residentScale(p.y)
         ctx.scale(scale, scale)
         const person =
           'avatar' in p
@@ -340,7 +349,7 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
     const occupied = actors.map((p) => ({
       left: p.x - 17,
       right: p.x + 17,
-      top: p.y - (p === player ? 65 : 'sheet' in p ? 60 * residentScale(p.y) : 57),
+      top: p.y - walkerHeight(p.y),
       bottom: p.y,
     }))
     if (life?.surprises.notice) {

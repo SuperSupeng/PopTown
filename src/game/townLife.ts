@@ -1,6 +1,7 @@
 import { StreetSurprises } from './street/streetSurprises'
+import { steps, walkFacing, walkerHeight } from './street/walkCycle'
 import type { Extras } from './keepsakes'
-import type { Lang, TimeOfDay, TownActor } from '../../shared/street'
+import type { Facing, Lang, TimeOfDay, TownActor } from '../../shared/street'
 import { allStops, areaOf, passage, paths, type Destination, type Zone } from '../packs/districts'
 import { distance, type Point } from '../packs/walk-map'
 import type { Player } from './street/streetActors'
@@ -69,8 +70,6 @@ const morning: Partial<Record<string, Destination>> = {
   Theo: 'games',
 }
 
-export const residentScale = (y: number) => 0.77 + Math.min(1, y / 840) * 0.14
-
 const exchanges = [
   ['一起喝咖啡吗？', '好呀，我请客！', 'Coffee?', 'My treat!'],
   ['等会儿去哪？', '去山谷散步吧。', 'Where next?', 'The valley!'],
@@ -97,6 +96,8 @@ export type Resident = Point & {
   place: Point
   wait: number
   stride: number
+  facing: Facing
+  motion?: Point
   route: Point[]
   flip: boolean
   turn: number
@@ -250,7 +251,7 @@ export class TownLife {
           d = distance(p, target),
           dx = target.x - p.x,
           dy = target.y - p.y
-        p.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'
+        p.facing = walkFacing(dx, dy, p.facing)
         p.stride += Math.min(budget, d)
         if (d > budget) {
           p.x += (dx * budget) / d
@@ -262,7 +263,8 @@ export class TownLife {
         budget -= d
         p.route.shift()
       }
-      p.step = p.route.length ? Math.floor(p.stride / 16) % 4 : 0
+      if (!p.route.length) p.stride = 0
+      Object.assign(p, steps(p.stride))
     }
   }
   residents: Resident[] = routines.map(
@@ -290,6 +292,7 @@ export class TownLife {
         place: point,
         wait: [1, 2, 9, 14, 20, 23].includes(id) ? 1 + (id % 5) : 9 + ((id * 13) % 24),
         stride: 0,
+        facing: 'down',
         route: [],
         flip: left,
         turn: 0,
@@ -329,7 +332,7 @@ export class TownLife {
         (p) =>
           p.area === zone &&
           Math.abs(p.x - point.x) < 20 &&
-          point.y > p.y - 60 * residentScale(p.y) &&
+          point.y > p.y - walkerHeight(p.y) &&
           point.y < p.y + 4,
       )
       .sort((a, b) => b.y - a.y)[0]
@@ -369,6 +372,10 @@ export class TownLife {
     const area = areaOf(goal)
     const route = paths[p.area].route(p, area === p.area ? place : passage(p.area, area))
     if (!route.length) return false
+    const first = route.find((q) => distance(q, p) > 0) ?? place
+    p.facing = walkFacing(first.x - p.x, first.y - p.y)
+    p.motion = { x: first.x - p.x, y: first.y - p.y }
+    if (!p.route.length) p.stride = 0
     Object.assign(p, {
       goal,
       route,
@@ -435,11 +442,12 @@ export class TownLife {
         }
         continue
       }
+      const x = p.x,
+        y = p.y
       let step = dt * (55 + ((p.id * 7) % 25))
       while (p.route.length && step > 0) {
         const target = p.route[0],
           d = distance(target, p)
-        if (Math.abs(target.x - p.x) > 1) p.flip = target.x < p.x
         p.stride += Math.min(d, step)
         if (d > step) {
           p.x += ((target.x - p.x) * step) / d
@@ -451,7 +459,14 @@ export class TownLife {
         step -= d
         p.route.shift()
       }
-      if (p.route.length) continue
+      if (p.route.length) {
+        if (p.x !== x || p.y !== y) {
+          p.motion = { x: p.x - x, y: p.y - y }
+          p.facing = walkFacing(p.motion.x, p.motion.y, p.facing)
+        }
+        continue
+      }
+      p.motion = undefined
       const zone = areaOf(p.goal)
       if (zone !== p.area) {
         const gate = passage(zone, p.area)
@@ -459,6 +474,8 @@ export class TownLife {
         p.x = gate.x
         p.y = gate.y
         p.route = paths[zone].route(p, p.place)
+        const next = p.route[0] ?? p.place
+        p.facing = walkFacing(next.x - p.x, next.y - p.y)
       } else {
         if (this.guest === p) {
           p.line = this.lang === 'zh' ? '给你留了座！' : 'Saved you a seat!'

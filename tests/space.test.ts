@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { districts } from '../src/game/street/streetMaps'
-import { follow, streetZoom } from '../src/game/street/streetCamera'
+import { follow, streetZoom, zoomLimit } from '../src/game/street/streetCamera'
+import { walkerHeight } from '../src/game/street/walkCycle'
 import { desks } from '../src/packs/neighborhoods'
 import { entrance, exits, passage, paths, rooms, trailSign } from '../src/packs/districts'
 import { distance } from '../src/packs/walk-map'
@@ -37,6 +38,8 @@ it('keeps the open lawns and paved approaches free of shop hit areas', () => {
 
 it.each([
   [390, 844],
+  [820, 1180],
+  [1200, 834],
   [1280, 720],
   [1920, 1080],
 ])('tracks a walker instead of fitting the whole scene at %i by %i', (width, height) => {
@@ -44,12 +47,30 @@ it.each([
     world = districts.bay.size
   const shot = (x: number, y: number) => follow({ x, y }, world, { width, height }, zoom)
   const entry = shot(830, 766)
-  expect(entry.w).toBeLessThan(world.width * 0.65)
-  expect(entry.h).toBeLessThan(world.height * 0.8)
+  expect(entry.w).toBeGreaterThanOrEqual(width > height ? 950 : 380)
+  expect(entry.w).toBeLessThan(world.width * 0.76)
+  expect(entry.h).toBeLessThan(world.height * 0.9)
+  expect(entry.top).toBeLessThan(345) // plaza and fountain clear of the top edge
+  expect(walkerHeight(766) / entry.h).toBeLessThan(0.09)
   expect(shot(630, 400).left).toBeCloseTo(entry.left - 200)
   expect(shot(630, 400).top).toBeLessThan(entry.top)
   expect(shot(0, 0).top).toBe(0)
   expect(shot(1670, 935).left + entry.w).toBeCloseTo(world.width)
+})
+it('limits extra magnification on high-density displays without shrinking the walking view', () => {
+  const world = districts.bay.size
+  for (const [w, h, dpr] of [
+    [390, 844, 2],
+    [1280, 720, 1],
+    [1280, 720, 2],
+    [2560, 1440, 1],
+  ]) {
+    const pixels = { width: w * dpr, height: h * dpr }
+    const max = zoomLimit(w, h, world, pixels)
+    expect(max).toBeGreaterThan(streetZoom(w, h))
+    expect(max).toBeLessThanOrEqual(1.72)
+    expect(follow({ x: 830, y: 766 }, world, pixels, max).scale).toBeLessThanOrEqual(2.33)
+  }
 })
 it('puts all six arrivals on connected ground outside the return trigger', () => {
   for (const area of Object.keys(exits) as (keyof typeof exits)[]) {

@@ -85,7 +85,9 @@ try {
         return { a, e, f, w: node.width / a, h: node.height / a }
       })
     const before = await shot()
-    assert.ok(before.w < 1100 && before.h < 730)
+    assert.ok(before.w < 1260 && before.h < 850)
+    assert.ok(before.w > (width < 500 ? 370 : 1150) && before.h > 650)
+    assert.ok(54 / before.h < 0.09, 'walker should leave room for the plaza')
     // Sample the harbor water while the avatar and camera are stationary.
     const movingWater = await canvas.evaluate(async (node) => {
       const ctx = node.getContext('2d')
@@ -124,9 +126,9 @@ try {
     await mode('map')
     assert.deepEqual(await position(), initial)
     if (width < 500) {
-      const box = await canvas.boundingBox()
-      await walk.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.51)
-      const target = ((941 - before.h * 0.49) * 100) / 941
+      // Aim for the road below the spring regardless of the camera crop.
+      await tapCanvas(0.5, (608 + before.f / before.a) / before.h)
+      const target = (608 * 100) / 941
       await walk.waitForFunction(
         (y) => Math.abs(parseFloat(document.querySelector('.west-map span').style.top) - y) < 0.4,
         target,
@@ -134,7 +136,7 @@ try {
     } else {
       await walk.keyboard.down('ArrowUp')
       await walk.waitForFunction(
-        (y) => parseFloat(document.querySelector('.west-map span').style.top) < y - 10,
+        (y) => parseFloat(document.querySelector('.west-map span').style.top) < y - 18,
         start,
       )
       await walk.keyboard.up('ArrowUp')
@@ -142,8 +144,9 @@ try {
     }
     await button(walk, '切换全景与近景').click()
     await walk.waitForFunction(
-      (a) => document.querySelector('main.west canvas').getContext('2d').getTransform().a < a * 0.84,
-      before.a,
+      (a) =>
+        Math.abs(document.querySelector('main.west canvas').getContext('2d').getTransform().a - a) < 0.004,
+      Math.max(width / 1672, height / 941),
     )
     if (width >= 500) {
       const ready = (zone) =>

@@ -1,3 +1,4 @@
+import { footfall, steps } from '../src/game/street/walkCycle'
 import { StreetCrowd } from '../src/game/street/streetCrowd'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mountStreet, type StreetState } from '../src/game/street/streetController'
@@ -154,4 +155,58 @@ it('keeps a scout walking through its neutral frame instead of dodging on every 
   crowd.frame([scout], player, 0)
   scout.x = 793
   expect(crowd.frame([scout], player, 16)[0].x).toBe(scout.x)
+})
+
+it('uses rendered displacement even when the sender is strafing or a packet repeats a pose', () => {
+  const crowd = new StreetCrowd(paths.bay)
+  const friend = visitor('friend')
+  friend.facing = 'left'
+  const at = (t: number) => crowd.frame([friend], me, t)[0]
+  at(0)
+  friend.x += 24
+  at(85)
+  const moving = at(142)
+  expect(moving.facing).toBe('right')
+  expect(moving.motion!.x).toBeGreaterThan(0)
+  expect(moving.step).toBe(1)
+  expect(friend.facing).toBe('left')
+  expect(friend.step).toBe(0)
+  at(180)
+  expect(at(196).step).toBe(0)
+  expect(at(212).motion).toBeUndefined()
+})
+
+it('plants alternate feet while passing through both contact and swing phases', () => {
+  const right = footfall(0, false)
+  expect(right.rise).toBe(0)
+  expect(footfall(6, false).reach).toBeCloseTo(right.reach - 6)
+  expect(footfall(6, true).rise).toBeGreaterThan(2)
+  expect(footfall(19, true)).toEqual(right)
+  expect(footfall(28.5, false).rise).toBeGreaterThan(4)
+  expect(footfall(28.5, true).rise).toBe(0)
+  expect(footfall(38, false)).toEqual(right)
+  expect([0, 14, 28, 42, 56].map((d) => steps(d).step)).toEqual([0, 1, 2, 3, 0])
+})
+
+it('faces front, back and both sides on the road and resets the gait for a new walk', () => {
+  const life = new TownLife()
+  const p = life.residents[0]
+  Object.assign(p, { x: 820, y: 609, area: 'bay', goal: 'fountain', stride: 0 })
+  for (const [x, y, facing] of [
+    [0, -10, 'up'],
+    [0, 10, 'down'],
+    [-10, 0, 'left'],
+    [10, 0, 'right'],
+  ] as const) {
+    p.route = [{ x: p.x + x, y: p.y + y }]
+    life.update(0.06, 'day')
+    expect(p.facing).toBe(facing)
+    expect(p.stride).toBeGreaterThan(0)
+    expect(p.motion!.x * x + p.motion!.y * y).toBeGreaterThan(0)
+    life.update(0.18, 'day')
+    expect(p.route).toHaveLength(0)
+    expect(p.motion).toBeUndefined()
+  }
+  expect(life.send(p, 'coffee')).toBe(true)
+  expect(p.stride).toBe(0)
 })

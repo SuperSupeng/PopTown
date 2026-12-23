@@ -3,10 +3,19 @@ import type { Point } from '../../packs/walk-map'
 type Size = { width: number; height: number }
 const clamp = (v: number, limit: number) => Math.min(Math.max(v, 0), Math.max(0, limit))
 
-// A street view spans about two blocks. On a narrow phone leave enough
-// lateral vision to steer around a corner, with more of the road ahead.
+// Let the harbor entrance, fountain and the approaches to the shops share
+// the opening frame. Portrait screens already crop much of the street.
 export function streetZoom(w: number, h: number) {
-  return Math.min(2.1, 1.36 + Math.max(0, w / h - 0.52) * 0.6)
+  const ratio = w / Math.max(1, h)
+  const landscape = clamp((ratio - 0.55) / 1.15, 1)
+  return Math.max(1.12, Math.min(1.12 + landscape * 0.26, 2.48 / Math.max(1, ratio)))
+}
+
+// Budget extra magnification against the source map. A retina display or
+// ultrawide window keeps a small manual zoom range beyond the walking view.
+export function zoomLimit(w: number, h: number, size: Size, pixels: Size) {
+  const cover = Math.max(pixels.width / size.width, pixels.height / size.height)
+  return Math.max(streetZoom(w, h) * 1.1, Math.min(1.72, 2.15 / cover))
 }
 export function follow(player: Point, size: Size, view: Size, zoom: number) {
   const scale = zoom * Math.max(view.width / size.width, view.height / size.height)

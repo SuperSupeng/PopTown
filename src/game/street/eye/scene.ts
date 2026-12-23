@@ -8,8 +8,8 @@ import { StreetCrowd } from '../streetCrowd'
 import { drawDisplays } from '../streetShowcase'
 import { bunting, detail, glow, grade } from './details'
 import { scenery, frames, type Frame, type Model } from './layout'
-import { project, unproject, wallSlices, heading, direction, type Lens } from './projection'
-import { landscape } from './terrain'
+import { project, unproject, wallSlices, relativeFacing, type Lens } from './projection'
+import { landscape, surface } from './terrain'
 
 type Hit =
   | { peer: string }
@@ -25,12 +25,35 @@ async function texture(name: string) {
   await img.decode()
   return img
 }
+// Bake the plaster, slate, trim and shade once. A steeply angled side can
+// need hundreds of columns, but each should only need a single draw call.
+function sideTexture(bay: HTMLImageElement) {
+  const c = surface(384, 384)
+  const [, x, y, w, h] = frames.rear
+  c.scale(384, 384)
+  c.fillStyle = '#614331'
+  c.fillRect(0, 0.28, 1, 0.71)
+  c.drawImage(bay, x + w * 0.115, y + h * 0.34, w * 0.77, h * 0.66, 0, 0.34, 1, 0.66)
+  c.fillStyle = '#3823394f'
+  c.fillRect(0, 0.3, 1, 0.69)
+  c.drawImage(bay, 924, 124, 216, 59, 0, 0.09, 1, 0.215)
+  c.fillStyle = '#452737'
+  c.fillRect(0, 0.27, 1, 0.084)
+  c.fillStyle = '#976344'
+  c.fillRect(0, 0.284, 1, 0.026)
+  c.fillStyle = '#553228'
+  c.fillRect(0, 0.33, 0.045, 0.65)
+  c.fillRect(0.955, 0.33, 0.045, 0.65)
+  return c.canvas
+}
+
 export type Scene = Awaited<ReturnType<typeof loadScene>>
 export async function loadScene(area: Zone) {
-  const [sky, ground, bay, hills, garden, river] = await Promise.all(
-    ['sky', 'ground', 'bay', 'hills', 'garden', 'river'].map(texture),
+  const [sky, ground, bay, hills, garden, river, square] = await Promise.all(
+    ['sky', 'ground', 'bay', 'hills', 'garden', 'river', ...(area === 'bay' ? ['square'] : [])].map(texture),
   )
-  const images = { bay, hills, garden, river }
+  const images = { bay, hills, garden, river, square }
+  const side = sideTexture(bay)
   const objects = scenery(area)
   const backdrop = landscape(area, ground, sky, objects)
   const crowd = new StreetCrowd(paths[area])
@@ -58,6 +81,7 @@ export async function loadScene(area: Zone) {
     c.save()
     c.resetTransform()
     c.imageSmoothingEnabled = true
+    c.imageSmoothingQuality = 'medium'
     backdrop(c, v)
     const layers: Draw[] = []
     function queue(depth: number, paint: () => void) {
@@ -67,8 +91,8 @@ export async function loadScene(area: Zone) {
       const pt = project(v, p, z)
       if (!pt || pt.depth < fade || pt.x + (pt.scale * w) / 2 < 0 || pt.x - (pt.scale * w) / 2 > v.width)
         return
-      if (fade >= 14 && pt.scale * h > v.height * 0.84 && hit && ('resident' in hit || 'peer' in hit)) {
-        pt.scale = (v.height * 0.84) / h
+      if (hit && ('resident' in hit || 'peer' in hit)) {
+        pt.scale = Math.min(pt.scale, (v.height * 0.55) / h, (v.width * 0.47) / w)
         pt.y = v.horizon + pt.scale * (v.eye - z)
       }
       queue(pt.depth, () => {
@@ -89,59 +113,27 @@ export async function loadScene(area: Zone) {
       })
     }
     function wall(m: Model, kind: Frame, a: Point, b: Point, h: number) {
-      const [sheet, x, y, w, height] = frames[kind]
-      const slices = wallSlices(v, a, b)
+      const [sheet, x, y, w, height] =
+        kind === 'rear' && a.x === b.x ? (['side', 0, 0, side.width, side.height] as const) : frames[kind]
+      const source = sheet === 'side' ? side : images[sheet]
+      const slices = wallSlices(v, a, b, h)
       for (const { left, right, start, end, depth } of slices) {
         const scale = v.f / depth,
           floor = v.horizon + scale * v.eye
+        const size = h * scale
+        if (kind === 'arch' && start > 0.36 && end < 0.64 && floor - size * 0.64 < 0) continue
         queue(depth, () => {
-          // The front includes its own irregular roof line. A side uses the
-          // plaster and windows under the eaves, without a second gable.
-          const side = kind === 'rear' && a.x === b.x
-          const inset = side ? 0.115 : 0
-          const top = side ? 0.34 : 0
-          const span = w * (1 - 2 * inset)
-          const size = h * scale
-          const width = right - left + 0.55
-          if (side) {
-            c.fillStyle = '#614331'
-            c.fillRect(left, floor - size * 0.72, width, size * 0.71)
-          }
           c.drawImage(
-            images[sheet],
-            x + inset * w + span * start,
-            y + top * height,
-            Math.max(0.001, (end - start) * span),
-            height * (1 - top),
+            source,
+            x + w * start,
+            y,
+            Math.max(0.001, (end - start) * w),
+            height,
             left,
-            floor - size * (1 - top),
-            width,
-            size * (1 - top),
+            floor - size,
+            right - left,
+            size,
           )
-          if (side) {
-            c.fillStyle = '#3823394f'
-            c.fillRect(left, floor - size * 0.7, width, size * 0.69)
-            // Tile the sloping edge with the same blue slate used on the record shop.
-            c.drawImage(
-              images.bay,
-              924 + start * 216,
-              124,
-              Math.max(0.001, (end - start) * 216),
-              59,
-              left,
-              floor - size * 0.91,
-              width,
-              size * 0.215,
-            )
-            c.fillStyle = '#452737'
-            c.fillRect(left, floor - size * 0.73, width, size * 0.084)
-            c.fillStyle = '#976344'
-            c.fillRect(left, floor - size * 0.716, width, size * 0.026)
-            if (start < 0.045 || end > 0.955) {
-              c.fillStyle = '#553228'
-              c.fillRect(left, floor - size * 0.67, width, size * 0.65)
-            }
-          }
           if (!m.stop) return
           // At a straight-on bearing a single strip may contain the entire
           // gate. Only the posts and crossbeam block a tap into the plaza.
@@ -165,8 +157,14 @@ export async function loadScene(area: Zone) {
         b = x + m.w / 2
       if (v.y > y) wall(m, m.kind as Frame, { x: a, y }, { x: b, y }, m.h)
       if (v.y < y - d) wall(m, 'rear', { x: b, y: y - d }, { x: a, y: y - d }, m.h * 0.83)
-      if (v.x < a) wall(m, 'rear', { x: a, y: y - d }, { x: a, y }, m.h * 0.79)
-      if (v.x > b) wall(m, 'rear', { x: b, y }, { x: b, y: y - d }, m.h * 0.79)
+      // Front sprites include transparent gutters and overhanging roofs.
+      // Join the return wall beneath the eaves, inside the painted outline.
+      const inset = m.w * (m.kind === 'hall' ? 0.09 : 0.12)
+      const l = a + inset,
+        r = b - inset
+      const eaves = m.h * (m.kind === 'hall' ? 0.52 : 0.79)
+      if (v.x < l) wall(m, 'rear', { x: l, y: y - d }, { x: l, y }, eaves)
+      if (v.x > r) wall(m, 'rear', { x: r, y }, { x: r, y: y - d }, eaves)
     }
     for (const m of objects) {
       const kind = m.kind
@@ -238,7 +236,7 @@ export async function loadScene(area: Zone) {
           54,
           () => {
             c.translate(-p.x, -p.y)
-            resident(c, sheet, p, t)
+            resident(c, sheet, p, t, relativeFacing(v, p, p.facing, p.motion), 0.84)
           },
           { resident: p },
           0,
@@ -254,11 +252,11 @@ export async function loadScene(area: Zone) {
         40,
         58,
         () => {
-          c.scale(0.49, 0.49)
+          c.scale(0.41, 0.41)
           drawPlayer(
             c,
             { cast },
-            { ...p, x: 0, y: 0, facing: direction(heading(p.facing) - v.yaw) },
+            { ...p, x: 0, y: 0, facing: relativeFacing(v, p, p.facing, p.motion) },
             p.actor ?? { ...me, avatar: p.avatar, equippedHandheld: undefined, equippedHat: undefined },
           )
           c.font = 'bold 15px system-ui'

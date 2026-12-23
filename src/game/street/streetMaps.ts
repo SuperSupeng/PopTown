@@ -77,7 +77,7 @@ export const panorama: StreetMap = {
     const { loadTownPainter } = await import('../townArt')
     return loadTownPainter()
   },
-  speed: 210,
+  speed: 168,
   stride: 18,
   tourSpeed: 148,
   pause: 1.7,

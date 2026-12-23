@@ -1,5 +1,6 @@
 import { viewpoint, type CameraPreference } from './eye/view'
-import { follow, streetZoom } from './streetCamera'
+import { follow, streetZoom, zoomLimit } from './streetCamera'
+import { walkFacing, steps, hitsWalker } from './walkCycle'
 import { drawDisplays, pieceAt } from './streetShowcase'
 import type { TimeOfDay, TownActor } from '../../../shared/street'
 import { distance, type Point } from '../../packs/walk-map'
@@ -46,6 +47,8 @@ export function mountStreet(
   const closeZoom = () => (map.area ? streetZoom(canvas.clientWidth, canvas.clientHeight) : 1.7)
   let zoom = map.area ? closeZoom() : 1,
     desiredZoom = zoom
+  let autoZoom = true
+  const limit = () => (map.area ? zoomLimit(canvas.clientWidth, canvas.clientHeight, size, canvas) : 2.25)
   let crossing = false
   const gates = Object.keys(stops).filter((k) => stops[k].to)
   const ctx = canvas.getContext('2d', { alpha: false })!
@@ -96,12 +99,17 @@ export function mountStreet(
   }
 
   function resize() {
-    const density = Math.min(window.devicePixelRatio, 2, 2600 / canvas.clientWidth)
     if (!canvas.clientWidth || !canvas.clientHeight) return
-    if (map.area && desiredZoom > 1.05) zoom = desiredZoom = closeZoom()
+    const density = Math.min(
+      window.devicePixelRatio,
+      2,
+      3200 / canvas.clientWidth,
+      Math.sqrt(5_200_000 / (canvas.clientWidth * canvas.clientHeight)),
+    )
     canvas.width = Math.round(canvas.clientWidth * density)
     canvas.height = Math.round(canvas.clientHeight * density)
-    ctx.imageSmoothingQuality = 'medium'
+    if (map.area) zoom = desiredZoom = autoZoom ? closeZoom() : Math.min(desiredZoom, limit())
+    ctx.imageSmoothingQuality = 'high'
     camera()
   }
 
@@ -114,7 +122,8 @@ export function mountStreet(
   }
 
   function setZoom(next: number) {
-    desiredZoom = clamp(next, 1, 2.25)
+    autoZoom = false
+    desiredZoom = clamp(next, 1, limit())
   }
 
   function wheel(e: WheelEvent) {
@@ -223,11 +232,7 @@ export function mountStreet(
     }
     const point = world(e)
     const touch = e.pointerType === 'touch' ? (12 * canvas.width) / canvas.clientWidth / scale : 0
-    if (
-      eye &&
-      Math.abs(point.x - player.x) <= Math.max(17, touch) &&
-      Math.abs(point.y - player.y + 29) <= 31
-    ) {
+    if (eye && hitsWalker(player, point, touch)) {
       toggleView()
       return
     }
@@ -266,7 +271,7 @@ export function mountStreet(
     }
     const point = world(e)
     canvas.style.cursor =
-      (eye && Math.abs(point.x - player.x) < 18 && Math.abs(point.y - player.y + 29) < 31) ||
+      (eye && hitsWalker(player, point)) ||
       map.hit(point) ||
       (map.area &&
         (state().life?.surprises.find(point) ||
@@ -379,17 +384,13 @@ export function mountStreet(
     if (moved > 0.05) {
       const dx = player.x - start.x,
         dy = player.y - start.y
-      // Keep the current axis on nearly diagonal segments instead of
-      // flickering between the front and profile poses at each corner.
-      const horizontal = player.facing === 'left' || player.facing === 'right'
-      const sideways = Math.abs(dx) > Math.abs(dy) * (horizontal ? 0.85 : 1.15)
       if (eye?.active) {
         if (!manual) eye.follow({ x: dx, y: dy }, dt)
-      } else player.facing = sideways ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+      } else player.facing = walkFacing(dx, dy, player.facing)
       travel += moved
-      const gait = travel / map.stride
-      player.step = Math.floor(gait + 0.5) % 4
-      player.lift = reduceMotion.matches ? 0 : Math.sin(gait * (Math.PI / 2)) ** 2
+      const gait = steps(travel, map.area ? undefined : map.stride)
+      player.step = gait.step
+      player.lift = reduceMotion.matches ? 0 : gait.lift
       placePin()
     } else {
       travel = player.step = player.lift = 0
@@ -493,7 +494,8 @@ export function mountStreet(
     advance,
     toggleZoom: () => {
       if (eye?.active) eye.leave()
-      setZoom(desiredZoom > 1.05 ? 1 : closeZoom())
+      autoZoom = desiredZoom <= 1.05
+      desiredZoom = autoZoom ? closeZoom() : 1
     },
     select,
     startTour,

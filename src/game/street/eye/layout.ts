@@ -6,10 +6,10 @@ import type { Point } from '../../../packs/walk-map'
 // prettier-ignore
 export const frames={
  falls:['river',6,8,612,606],mill:['river',632,21,616,563],pier:['river',637,719,587,464],
- hall:['bay',0,9,403,395], coffee:['bay',428,19,393,386],vinyl:['bay',848,106,395,297],
+ hall:['square',900,8,874,861], coffee:['bay',428,19,393,386],vinyl:['bay',848,106,395,297],
  clay:['bay',8,435,397,371],tea:['bay',410,446,417,360],photo:['bay',850,439,383,368],
  beads:['bay',0,864,410,365],arcade:['bay',416,889,412,342],rear:['bay',834,855,410,375],
- arch:['garden',6,29,405,377],oak:['garden',412,0,424,404],cherry:['garden',837,9,417,398],
+ arch:['square',8,41,872,800],oak:['garden',412,0,424,404],cherry:['garden',837,9,417,398],
  fountain:['garden',7,472,396,335],seat:['garden',430,544,390,245],board:['garden',854,446,390,362],
  gacha:['garden',104,850,205,382],lamp:['garden',540,836,165,410],flowers:['garden',827,896,427,323],
  office:['hills',14,27,396,357],library:['hills',426,25,398,360],diner:['hills',838,10,410,375],
@@ -37,12 +37,12 @@ export function scenery(area: Zone) {
   ) {
     list.push({ kind, x, y, w, h, stop, thickness })
   }
-  function house(key: Frame & Destination, w: number, h: number, depth: number, offset = 62) {
+  function house(key: Frame & Destination, w: number, h: number, depth: number, offset = 82) {
     const door = allStops[key]
     add(key, door.x, door.y - offset, w, h, key, depth)
   }
   if (area === 'bay') {
-    house('hall', 296, 181, 65, 61)
+    house('hall', 239, 222, 65, 92)
     house('coffee', 218, 148, 105)
     house('vinyl', 175, 121, 97)
     house('photo', 126, 121, 58)
@@ -52,7 +52,7 @@ export function scenery(area: Zone) {
     house('tea', 171, 127, 85)
     house('stage', 177, 122, 43, 58)
     add('lighthouse', 1556, 764, 111, 230, 'lighthouse')
-    add('arch', 830, 679, 203, 125, 'gate')
+    add('arch', 830, 679, 177, 137, 'gate')
     add('gacha', 441, 583, 39, 74, 'gacha')
     add('fountain', 837, 495, 111, 68, 'fountain')
     add('seat', 688, 534, 75, 34)

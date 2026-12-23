@@ -113,7 +113,7 @@ export function viewpoint(
     c.save()
     c.resetTransform()
     c.globalAlpha = 1 - f
-    const k = fade.into ? 1 + f * 1.7 : 1 + f * 0.23
+    const k = 1 + f * (fade.into ? 0.28 : 0.08)
     c.translate(canvas.width * 0.5, canvas.height * 0.56)
     c.scale(k, k)
     c.drawImage(fade.frame, -canvas.width * 0.5, -canvas.height * 0.56, canvas.width, canvas.height)

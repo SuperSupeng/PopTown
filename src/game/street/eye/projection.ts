@@ -1,5 +1,6 @@
 import type { Facing } from '../../../../shared/street'
 import type { Point } from '../../../packs/walk-map'
+import { walkFacing } from '../walkCycle'
 
 const compass = ['up', 'right', 'down', 'left'] as const
 export const heading = (facing: Facing) => (compass.indexOf(facing) * Math.PI) / 2
@@ -24,10 +25,20 @@ export function lens(p: Point, yaw: number, tilt: number, width: number, height:
     width,
     height,
     horizon: height * (0.54 + tilt),
-    f: Math.max(height * 0.58, Math.min(width * 0.56, height * 0.93)),
+    f: Math.max(height * 0.48, Math.min(width * 0.47, height * 0.8)),
   }
 }
 export type Lens = ReturnType<typeof lens>
+
+// Project velocity onto the line of sight to this particular walker.
+// An actor moving out of the plaza is facing us after a half turn, and
+// can walk toward the edge of a wide screen even when heading due north.
+export function relativeFacing(v: Lens, p: Point, facing: Facing, motion?: Point) {
+  if (!motion) return direction(heading(facing) - v.yaw)
+  const dx = p.x - v.x,
+    dy = p.y - v.y
+  return walkFacing(motion.y * dx - motion.x * dy, -motion.x * dx - motion.y * dy)
+}
 function space(v: Lens, p: Point) {
   const x = p.x - v.x,
     y = p.y - v.y
@@ -51,7 +62,7 @@ export function unproject(v: Lens, p: Point) {
 // Project a vertical facade, clipping before division. Interpolating reciprocal
 // depth keeps the door in place when the player turns beside a narrow alley.
 type Slice = { left: number; right: number; start: number; end: number; depth: number }
-export function wallSlices(v: Lens, a: Point, b: Point): Slice[] {
+export function wallSlices(v: Lens, a: Point, b: Point, height = 180): Slice[] {
   const p = space(v, a),
     q = space(v, b)
   if (Math.max(p.depth, q.depth) <= near) return []
@@ -64,15 +75,19 @@ export function wallSlices(v: Lens, a: Point, b: Point): Slice[] {
     end = x(e)
   if (end <= 0 || start >= v.width || end - start < 0.1) return []
   const at = (px: number) => {
+    if (px <= start) return s
+    if (px >= end) return e
     const r = (px - v.width / 2) / v.f
     return Math.max(s, Math.min(e, (p.depth * r - p.side) / (dx - r * dz)))
   }
-  const last = Math.min(v.width, end)
-  const u = at(Math.max(0, start)),
-    w = at(last)
-  const step = Math.abs(dz * (w - u)) < 0.05 ? v.width : Math.max(3, v.width / 225)
+  // A level roof projects to a straight line. Use finer columns for
+  // steeper edges while bounding draw calls on high DPI screens.
+  const slope = Math.abs(dz / (dx * p.depth - p.side * dz)) * Math.max(v.eye, height - v.eye)
+  const step =
+    slope < 1e-8 ? v.width : Math.max(2, Math.ceil(v.width / 520), Math.min(24, Math.floor(1.5 / slope)))
+  const last = Math.min(v.width, Math.round(end))
   const strips: Slice[] = []
-  for (let left = Math.max(0, start); left < last; left += step) {
+  for (let left = Math.max(0, Math.round(start)); left < last; left += step) {
     const right = Math.min(last, left + step)
     strips.push({
       left,

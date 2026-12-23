@@ -51,7 +51,14 @@ export function actor(
   ctx.beginPath()
   ctx.ellipse(-18, -8, 78, 15, 0.06, 0, Math.PI * 2)
   ctx.fill()
-  ctx.drawImage(art.cast, cx - 126, baseline - 255, 252, 266, -126, -255 - lift * 4, 252, 266)
+  const top = -255 - lift * 4
+  // Both front contact frames in the painted sheet lead with the same
+  // boot. Swap the contact below the hoodie, keeping the bag on its strap.
+  if (row === 1 && frame === 3) {
+    ctx.drawImage(art.cast, cx - 126, baseline - 255, 252, 178, -126, top, 252, 178)
+    ctx.scale(-1, 1)
+    ctx.drawImage(art.cast, cx - 126, baseline - 77, 252, 88, -126, top + 178, 252, 88)
+  } else ctx.drawImage(art.cast, cx - 126, baseline - 255, 252, 266, -126, top, 252, 266)
   ctx.restore()
 }
 
@@ -66,7 +73,10 @@ export function drawPlayer(ctx: Context, art: { cast: HTMLImageElement }, p: Pla
   const bob = -3 * lift
   if (avatar) {
     const dir = ['down', 'left', 'right', 'up'].indexOf(facing)
+    ctx.save()
+    ctx.imageSmoothingEnabled = false
     ctx.drawImage(avatar, step * 32, dir * 48, 32, 48, x - 44, y - 122 + ((step % 2) - lift) * 2.75, 88, 132)
+    ctx.restore()
   } else {
     actor(ctx, art, x, y, row, step, 0.49, side < 0, lift)
   }

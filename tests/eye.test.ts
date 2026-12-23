@@ -6,6 +6,7 @@ import {
   strideVector,
   lens,
   project,
+  relativeFacing,
   unproject,
   turnTowards,
   wallSlices,
@@ -46,11 +47,28 @@ describe('street-level camera', () => {
     const strips = wallSlices(v, { x: -15, y: 15 }, { x: 75, y: -190 })
     expect(strips.length).toBeGreaterThan(1)
     for (const s of strips) {
+      expect(Number.isInteger(s.left) && Number.isInteger(s.right)).toBe(true)
       expect(s.left).toBeGreaterThanOrEqual(0)
       expect(s.right).toBeLessThanOrEqual(v.width)
       expect(s.depth).toBeGreaterThan(0)
       expect(s.end).toBeGreaterThan(s.start)
     }
+  })
+  it('keeps a passing walker facing the direction of travel on both sides of the street', () => {
+    const p = { x: 0, y: 0 }
+    for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.63]) {
+      const offset = strideVector(0, 200, angle)
+      const v = lens(offset, angle, 0, 1280, 720)
+      for (const [x, y, face] of [
+        [1, 0, 'right'],
+        [-1, 0, 'left'],
+        [0, 1, 'down'],
+        [0, -1, 'up'],
+      ] as const)
+        expect(relativeFacing(v, p, 'up', strideVector(x, y, angle))).toBe(face)
+    }
+    const v = lens({ x: 0, y: -200 }, Math.PI, 0, 1280, 720)
+    expect(relativeFacing(v, p, 'right', { x: 1, y: 0 })).toBe('left')
   })
   it('has an interaction for every place and district crossing', () => {
     for (const zone of Object.keys(exits) as (keyof typeof exits)[]) {

@@ -133,6 +133,15 @@ function terrain(area: Zone, tiles: HTMLImageElement, objects: Model[]) {
   return ctx.canvas
 }
 
+// The ground is opaque. Blend pairs of channels together in integer lanes
+// so a paving stone close to the camera doesn't jump a whole texel per step.
+function mix(a: number, b: number, t: number) {
+  const s = 256 - t
+  const rb = (a & 0xff00ff) * s + (b & 0xff00ff) * t
+  const g = (a & 0xff00) * s + (b & 0xff00) * t
+  return 0xff000000 | ((rb >>> 8) & 0xff00ff) | ((g >>> 8) & 0xff00)
+}
+
 // A level lens projects the floor to parallel scanlines. Walk a constant
 // world vector per row, sampling the prelit texture without copying a canvas
 // for each scanline. Cache the finished sky and ground when standing still.
@@ -165,7 +174,7 @@ export function landscape(area: Zone, ground: HTMLImageElement, sky: HTMLImageEl
         back.canvas.height = H
       }
       const half = W / 2,
-        skyW = Math.PI * f * ratio,
+        skyW = Math.max(Math.PI * f * ratio, H * 1.7),
         skyH = skyW * 0.5
       const edge = horizon * ratio,
         pan = (((v.yaw / Math.PI + 0.5) % 2) + 2) % 2
@@ -204,11 +213,20 @@ export function landscape(area: Zone, ground: HTMLImageElement, sky: HTMLImageEl
         for (let x = 0; x < W; x++, x0 += dx, y0 += dy) {
           let u = Math.floor(x0),
             b = Math.floor(y0)
-          if (b >= limit || b < 0 || u < 0 || u >= stride) {
+          if (b >= limit - 1 || b < 0 || u < 0 || u >= stride - 1) {
             u = (((u % 1512) + 1512) % 1512) + 145
             b = 1210 + Math.abs(b % 231)
+            out[j++] = data[b * stride + u]
+            continue
           }
-          out[j++] = data[b * stride + u]
+          const index = b * stride + u
+          if (k >= 1) out[j++] = data[index]
+          else {
+            const tx = ((x0 - u) * 256) | 0
+            const ty = ((y0 - b) * 256) | 0
+            const row = index + stride
+            out[j++] = mix(mix(data[index], data[index + 1], tx), mix(data[row], data[row + 1], tx), ty)
+          }
         }
       }
       floor.putImageData(rows, 0, 0)

@@ -1,10 +1,18 @@
 import { distance, type Point } from '../../packs/walk-map'
 import type { Neighbor } from '../townLife'
 import type { Player } from './streetActors'
+import { steps, walkFacing } from './walkCycle'
 
 type Sample = Player & { at: number }
-type Track = { samples: Sample[]; offset: Point; last: number }
-type VisibleNeighbor = Neighbor & { grouped: number }
+type Track = {
+  samples: Sample[]
+  offset: Point
+  last: number
+  drawn?: Point
+  facing?: Player['facing']
+  travel: number
+}
+type VisibleNeighbor = Neighbor & { grouped: number; motion?: Point }
 
 // The wire sends integer positions every 85 ms. Keep one sample of history
 // plus a little jitter margin. Never feed presentation offsets back to the room.
@@ -37,8 +45,7 @@ function interpolate(samples: Sample[], p: Neighbor, now: number): Player {
     x: a.x + (b.x - a.x) * f,
     y: a.y + (b.y - a.y) * f,
     facing: b.facing,
-    step: f < 0.5 ? a.step : b.step,
-    lift: (a.step % 2) + ((b.step % 2) - (a.step % 2)) * f,
+    step: b.step,
   }
 }
 
@@ -59,7 +66,7 @@ export class StreetCrowd {
       const latest = track?.samples.at(-1)
       const delta = latest ? distance(latest, peer) : 0
       const fresh = !latest || delta > 112 || (now - latest.at > 500 && delta > 45)
-      if (!track || fresh) track = { samples: [pose(peer, now)], offset: origin, last: now }
+      if (!track || fresh) track = { samples: [pose(peer, now)], offset: origin, last: now, travel: 0 }
       next.set(peer.id, track)
       // Local agents are already integrated at display frequency.
       const point = peer.actor ? peer : interpolate(track.samples, peer, now)
@@ -79,6 +86,7 @@ export class StreetCrowd {
           const host = visible.find((q) => distance(q, point) < 110)
           if (host) {
             host.grouped++
+            track.drawn = undefined
             continue
           }
         }
@@ -90,7 +98,28 @@ export class StreetCrowd {
         y: track.offset.y + (slot.y - track.offset.y) * blend,
       }
       track.offset = offset
-      visible.push({ ...peer, ...point, x: point.x + offset.x, y: point.y + offset.y, grouped: 0 })
+      // The wire pose may be looking sideways or omit a footfall between
+      // packets. Animate the displayed path, including a step to make room.
+      const drawn = { x: point.x + offset.x, y: point.y + offset.y }
+      const d = track.drawn ? distance(track.drawn, drawn) : 0
+      let motion: Point | undefined
+      if (track.drawn && d > 0.025 && elapsed < 250) {
+        motion = { x: drawn.x - track.drawn.x, y: drawn.y - track.drawn.y }
+        track.travel += d
+        track.facing = walkFacing(motion.x, motion.y, track.facing)
+      } else {
+        track.travel = 0
+        track.facing = point.facing
+      }
+      track.drawn = drawn
+      visible.push({
+        ...peer,
+        ...drawn,
+        ...steps(track.travel),
+        facing: track.facing,
+        motion,
+        grouped: 0,
+      })
     }
     this.tracks = next
     return visible
