@@ -1,0 +1,179 @@
+.indoor[hidden] {
+  display: none;
+}
+.indoor:not([hidden]) {
+  --ivory: #ffefc7;
+  --ink: #361f2a;
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  gap: 8px;
+  color: var(--ivory);
+  background: radial-gradient(ellipse at 50% 45%, #583039, #241421 80%);
+  overflow: hidden;
+  line-height: 1.4;
+}
+.indoor :is(header, footer) {
+  flex: none;
+  width: min(100%, 1024px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.indoor strong {
+  min-width: 0;
+  margin-right: auto;
+  padding-left: 8px;
+  font-size: clamp(1rem, 2.5vw, 1.3rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.indoor footer div {
+  margin-right: auto;
+  font-weight: 500;
+  color: #ffdbab;
+  padding-inline: 8px;
+}
+.indoor-frame {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  width: 100%;
+  max-height: min(75vw, 870px);
+  container-type: size;
+}
+.indoor-frame [role='status'] {
+  position: absolute;
+  padding: 1rem;
+  text-align: center;
+}
+.indoor .indoor-frame canvas {
+  position: static;
+  display: block;
+  cursor: pointer;
+  touch-action: none;
+  width: min(100cqw, 133.333cqh, 1160px);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  box-shadow: 0 7px 28px #150b184d;
+  border-radius: 8px;
+}
+.indoor :is(header, footer) button {
+  display: block;
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  min-height: 42px;
+  border: 2px solid #a96b4a;
+  border-radius: 9px;
+  padding: 6px 15px;
+  background: #643845;
+  box-shadow: 0 3px 0 #2c1319;
+  font: inherit;
+  color: var(--ivory);
+}
+.indoor footer .indoor-use {
+  background: #ffdb8a;
+  color: var(--ink);
+  border-color: #ffe8b7;
+}
+.indoor :is(header, footer) button:is(:hover, :focus-visible) {
+  filter: brightness(1.23);
+  outline: 2px solid #ffbc63;
+}
+.indoor kbd {
+  font: inherit;
+  opacity: 0.69;
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .indoor:not([hidden]) {
+    gap: 17px;
+    padding-inline: 4px;
+  }
+  .indoor header {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .indoor strong {
+    flex: 1 0 100%;
+    padding: 0;
+    text-align: center;
+  }
+  .indoor footer {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .indoor footer div {
+    flex: 1 0 100%;
+    text-align: center;
+    margin-block: 0 8px;
+  }
+  .indoor :is(header, footer) {
+    gap: 6px;
+    width: 96%;
+  }
+  .indoor :is(header, footer) button {
+    flex: 0 1 auto;
+    padding: 6px 9px;
+    max-width: 45%;
+  }
+  .indoor header button {
+    max-width: 31%;
+  }
+}
+@media (max-height: 480px) {
+  .indoor:not([hidden]) {
+    gap: 4px;
+    padding-block: 4px 7px;
+  }
+  .indoor :is(header, footer) button {
+    min-height: 34px;
+    padding-block: 3px;
+  }
+  .indoor footer div {
+    font-size: 0.8rem;
+  }
+  .indoor :is(header, footer) button {
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 455px) and (orientation: landscape) and (min-width: 480px) {
+  .indoor:not([hidden]) {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .indoor-frame {
+    height: 100%;
+    min-width: 0;
+  }
+  .indoor :is(header, footer) {
+    width: clamp(105px, 20vw, 155px);
+    max-height: 100%;
+    overflow: auto;
+    padding: 4px;
+    flex-direction: column;
+    text-align: center;
+  }
+  .indoor :is(header, footer) > * {
+    width: 100%;
+    flex: none;
+    padding-inline: 0;
+  }
+}
+@media (pointer: coarse) {
+  .indoor kbd {
+    display: none;
+  }
+}

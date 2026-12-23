@@ -1,8 +1,7 @@
-import { allStops, exits, type Destination, type Zone } from '../../../packs/districts'
+import { areaSites, crossings, props, type Zone } from '../../../packs/districts'
 import type { Point } from '../../../packs/walk-map'
 
-// Foreground items have their own footings. The action always uses the
-// existing street stop, including when the door is above a flight of stairs.
+// Atlas regions are renderer data. Dimensions and placement come from the site layout.
 // prettier-ignore
 export const frames={
  falls:['river',6,8,612,606],mill:['river',632,21,616,563],pier:['river',637,719,587,464],
@@ -24,47 +23,14 @@ export type Model = Point & {
   stop?: string
   thickness?: number
 }
+
 export function scenery(area: Zone) {
-  const list: Model[] = []
-  function add(
-    kind: Model['kind'],
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    stop?: string,
-    thickness?: number,
-  ) {
-    list.push({ kind, x, y, w, h, stop, thickness })
-  }
-  function house(key: Frame & Destination, w: number, h: number, depth: number, offset = 82) {
-    const door = allStops[key]
-    add(key, door.x, door.y - offset, w, h, key, depth)
+  const list: Model[] = [...areaSites[area], ...props[area]].map((site) => site.model)
+  function add(kind: Model['kind'], x: number, y: number, w: number, h: number) {
+    list.push({ kind, x, y, w, h })
   }
   if (area === 'bay') {
-    house('hall', 239, 222, 65, 92)
-    house('coffee', 218, 148, 105)
-    house('vinyl', 175, 121, 97)
-    house('photo', 126, 121, 58)
-    house('beads', 202, 126, 65)
-    house('arcade', 168, 130, 61)
-    house('clay', 222, 151, 97)
-    house('tea', 171, 127, 85)
-    house('stage', 177, 122, 43, 58)
-    add('lighthouse', 1556, 764, 111, 230, 'lighthouse')
-    add('arch', 830, 679, 177, 137, 'gate')
-    add('gacha', 441, 583, 39, 74, 'gacha')
-    add('fountain', 837, 495, 111, 68, 'fountain')
-    add('seat', 688, 534, 75, 34)
-    add('seat', 977, 530, 71, 34)
-    add('board', 1010, 450, 81, 79, 'board')
-    add('lamp', 645, 505, 48, 114)
     add('lamp', 1077, 804, 41, 104)
-    add('lamp', 350, 372, 43, 103)
-    add('cherry', 262, 548, 292, 231)
-    add('fire', 181, 821, 63, 60, 'camp')
-    add('mat', 269, 113, 116, 23, 'picnic')
-    add('pier', 1148, 861, 73, 55, 'pier')
     add('pier', 630, 775, 75, 59)
     add('pier', 946, 798, 48, 37)
     add('boat', 1323, 967, 142, 147)
@@ -89,13 +55,6 @@ export function scenery(area: Zone) {
     ])
       add('flowers', x, y, 63, 37)
   } else if (area === 'commons') {
-    house('office', 315, 183, 144)
-    house('library', 243, 176, 78)
-    house('diner', 309, 160, 143)
-    house('games', 348, 182, 141)
-    add('oak', 987, 412, 322, 281)
-    add('seat', 892, 440, 86, 38)
-    add('lamp', 668, 253, 45, 107)
     add('lamp', 1045, 771, 44, 105)
     for (const [x, y] of [
       [980, 436],
@@ -110,13 +69,8 @@ export function scenery(area: Zone) {
     ])
       add('flowers', x, y, 74, 43)
   } else {
-    house('zen', 305, 192, 125, 74)
-    house('gym', 253, 158, 105, 81)
-    add('mat', 250, 404, 118, 22, 'yoga')
     add('falls', 592, 102, 240, 249)
     add('falls', 1088, 175, 198, 213)
-    add('mill', 1429, 686, 200, 170)
-    add('lamp', 901, 556, 47, 92)
     add('seat', 720, 575, 74, 36)
     for (const [x, y] of [
       [813, 578],
@@ -148,6 +102,6 @@ export function scenery(area: Zone) {
       add('flowers', x < 0 ? 0 : 1667, y, 89, 60)
     }
   }
-  for (const [key, p] of Object.entries(exits[area])) add('sign', p.x, p.y, 85, 71, 'to_' + key)
+  for (const crossing of crossings[area]) list.push(crossing.model)
   return list
 }

@@ -1,5 +1,9 @@
 import type { Zone } from '../../packs/districts'
+import { propByKey } from '../../packs/sceneProps'
+import { sites } from '../../packs/siteLayout'
 import type { TimeOfDay } from '../../../shared/street'
+import type { Climate, Season } from './climate'
+import { liteDistrict } from './streetDetail'
 import type { Context } from './streetActors'
 
 const tau = 2 * Math.PI
@@ -89,8 +93,9 @@ function fire(c: Context, t: number, x: number, y: number, scale: number) {
 // The wheel turns about a fixed axle. Project two rims into an oblique
 // plane and join them with paddles. Spray leaves the bottom of each paddle.
 function mill(c: Context, t: number) {
+  const { x, y } = propByKey.mill.stop
   c.save()
-  c.translate(1443, 684)
+  c.translate(x - 17, y - 64)
   c.transform(0.64, -0.23, 0, 1, 0, 0)
   const angle = t * 0.51
   for (const z of [12, 0]) {
@@ -139,37 +144,44 @@ function mill(c: Context, t: number) {
   for (let i = 0; i < 21; i++) {
     const f = (i * 0.37 + t * 1.3) % 1
     c.globalAlpha = (1 - f) * 0.72
-    c.fillRect(1435 - 23 * f + (i % 8) * 3, 742 - 16 * f + 31 * f * f + (i % 5), 2, 2)
+    c.fillRect(x - 25 - 23 * f + (i % 8) * 3, y - 6 - 16 * f + 31 * f * f + (i % 5), 2, 2)
   }
   c.globalAlpha = 1
 }
 function fountain(c: Context, t: number) {
+  const origin = sites.fountain.stop
   c.fillStyle = '#efffff'
   for (let i = 0; i < 24; i++) {
     const a = i * 2.4,
       u = (t * 1.72 + i * 0.37) % 1
-    const x = 838 + cos(a) * (17 + u * 10),
-      y = 465 + sin(a) * 5 + 31 * u * u
+    const x = origin.x + 1 + cos(a) * (17 + u * 10),
+      y = origin.y - 92 + sin(a) * 5 + 31 * u * u
     c.globalAlpha = 0.3 + 0.5 * sin(u * Math.PI)
     c.fillRect(x, y, 1.5, 2 + 5 * u)
     c.globalAlpha = (1 - u) * 0.8
-    oval(c, 838 + cos(a) * (26 + u * 5), 497 + sin(a) * 6 - 17 * u * (1 - u), 1.6, 1.2)
+    oval(c, origin.x + 1 + cos(a) * (26 + u * 5), origin.y - 60 + sin(a) * 6 - 17 * u * (1 - u), 1.6, 1.2)
   }
   c.globalAlpha = 1
 }
 
 // prettier-ignore
-const trees = {
-  bay:[[266,454,121],[130,65,102],[951,93,84],[1156,25,77],[592,92,57],[1485,140,73]],
-  commons:[[964,291,166],[83,107,85],[673,89,80],[1519,76,68],[82,606,65]],
+const trees: Record<Zone, [x: number, y: number, radius: number, cherry?: boolean][]> = {
+  bay:[[propByKey.cherry.stop.x - 1,propByKey.cherry.stop.y - 132,121,true],[130,65,102],[951,93,84],[1156,25,77],[592,92,57],[1485,140,73]],
+  commons:[[propByKey.oak.stop.x - 18,propByKey.oak.stop.y - 152,166],[83,107,85],[673,89,80],[1519,76,68],[82,606,65]],
   valley:[[180,78,125],[502,76,77],[1241,71,109],[1490,114,61],[394,670,75]]
 }
 // Small independent sprays of leaves on flexible twigs. Their moving shade
 // reaches beyond the canopy, especially across the paving in the afternoon.
-function canopy(c: Context, area: Zone, t: number, night: boolean) {
-  for (const [x, y, r] of trees[area]) {
+const leaves = {
+  spring: ['#668c3c', '#c5cf5c'],
+  summer: ['#3f994d', '#90cc47'],
+  autumn: ['#ce612b', '#ffd053'],
+  winter: ['#a8c7d5', '#f4feff'],
+}
+
+function canopy(c: Context, area: Zone, t: number, night: boolean, season: Season) {
+  for (const [x, y, r, cherry] of trees[area]) {
     const wind = breeze(t, x)
-    const cherry = x === 266
     for (let i = 0; i < 34; i++) {
       const a = i * 2.4,
         len = (0.23 + 0.69 * (i / 34) ** 0.5) * r
@@ -177,7 +189,7 @@ function canopy(c: Context, area: Zone, t: number, night: boolean) {
         dy = len * 0.46 * sin(a)
       const group = wind * 3 + sin(t * 2.5 + i) * 1.6
       c.globalAlpha = night ? 0.18 : 0.52
-      c.fillStyle = cherry ? (i % 2 ? '#ffbfd1' : '#fff1ed') : i % 2 ? '#c5cf5c' : '#668c3c'
+      c.fillStyle = cherry && season === 'spring' ? (i % 2 ? '#ffbfd1' : '#fff1ed') : leaves[season][i % 2]
       oval(c, x + dx + group, y + dy + group * 0.44, 3.2, 1.6, a + wind * 0.6)
       if (night) continue
       c.globalAlpha = 0.04 + 0.046 * (0.5 + 0.5 * sin(t * 2 + i))
@@ -194,7 +206,7 @@ function canopy(c: Context, area: Zone, t: number, night: boolean) {
     c.globalAlpha = 1
   }
 }
-export function weather(c: Context, area: Zone, t: number, phase: TimeOfDay) {
+export function weather(c: Context, area: Zone, t: number, phase: TimeOfDay, climate?: Climate) {
   if (!t) return
   c.save()
   current(c, area, t)
@@ -202,18 +214,20 @@ export function weather(c: Context, area: Zone, t: number, phase: TimeOfDay) {
     cascade(c, t, 687, 59, 44, 29)
     cascade(c, t, 1069, 59, 24, 25)
     fountain(c, t)
-    fire(c, t, 1278, 334, 0.94)
-    fire(c, t, 181, 825, 1.1)
-    smoke(c, t, 87, 197)
-    smoke(c, t, 1279, 191)
+    const { clay, camp, coffee, lighthouse } = sites
+    fire(c, t, clay.stop.x + 40, clay.stop.y - 68, 0.94)
+    fire(c, t, camp.stop.x - 68, camp.stop.y - 4, 1.1)
+    smoke(c, t, coffee.stop.x - 60, coffee.stop.y - 201)
+    smoke(c, t, clay.stop.x + 41, clay.stop.y - 211)
     if (phase === 'night') {
       const a = sin(t * 0.85)
       c.globalAlpha = 0.13
       c.fillStyle = '#fffbc8'
       c.beginPath()
-      c.moveTo(1576, 689)
-      c.lineTo(1548 + 440 * a, 900)
-      c.lineTo(1612 + 440 * a, 919)
+      const { x, y } = lighthouse.stop
+      c.moveTo(x + 97, y + 5)
+      c.lineTo(x + 69 + 440 * a, y + 216)
+      c.lineTo(x + 133 + 440 * a, y + 235)
       c.fill()
     }
   } else if (area === 'valley') {
@@ -222,33 +236,36 @@ export function weather(c: Context, area: Zone, t: number, phase: TimeOfDay) {
       [1031, 113, 21, 60],
       [1074, 145, 23, 70],
       [342, 785, 39, 44],
-      [1365, 683, 35, 61],
+      [propByKey.mill.stop.x - 95, propByKey.mill.stop.y - 65, 35, 61],
     ])
       cascade(c, t, x, y, w, h)
     mill(c, t)
-    smoke(c, t * 0.65, 834, 226)
+    smoke(c, t * 0.65, sites.zen.stop.x - 1, sites.zen.stop.y - 124)
     smoke(c, t * 0.56, 211, 192)
   } else {
-    smoke(c, t, 272, 525)
-    smoke(c, t * 0.65, 1256, 52)
+    const { diner, library, office } = sites
+    smoke(c, t, diner.stop.x - 192, diner.stop.y - 261)
+    smoke(c, t * 0.65, library.stop.x - 59, library.stop.y - 295)
+    const laundry = propByKey.laundry.stop
+    const y = laundry.y - 87
     for (const [x, w, color] of [
-      [654, 14, '#364651'],
-      [683, 13, '#efe6ce'],
-      [716, 22, '#46526b'],
+      [laundry.x - 42, 14, '#364651'],
+      [laundry.x - 13, 13, '#efe6ce'],
+      [laundry.x + 20, 22, '#46526b'],
     ] as const) {
       const dy = breeze(t, x) * 2,
         dx = sin(t * 2.3 + x) * 4
       c.fillStyle = color
       c.beginPath()
-      c.moveTo(x, 185)
-      c.lineTo(x + w, 185)
-      c.lineTo(x + w + dx, 220 + dy)
-      c.quadraticCurveTo(x + w / 2, 226 - dy, x + dx, 220)
+      c.moveTo(x, y)
+      c.lineTo(x + w, y)
+      c.lineTo(x + w + dx, y + 35 + dy)
+      c.quadraticCurveTo(x + w / 2, y + 41 - dy, x + dx, y + 35)
       c.fill()
     }
-    light(c, 544, 207, 20 + sin(t * 3) * 2, '#ffda7982')
+    light(c, office.stop.x + 93, office.stop.y - 171, 20 + sin(t * 3) * 2, '#ffda7982')
   }
-  canopy(c, area, t, phase === 'night')
+  canopy(c, area, t, phase === 'night', climate?.season ?? 'spring')
   c.restore()
 }
 
@@ -256,16 +273,21 @@ export function weather(c: Context, area: Zone, t: number, phase: TimeOfDay) {
 // corners, with a lighter fold that opens as the tip lifts in the wind.
 // prettier-ignore
 const pennants = [
-  [774,686,790,690,'#ecc385'],[791,691,807,694,'#8dc1ca'],
-  [808,694,826,695,'#f2cb9c'],[827,695,844,694,'#ecaa51'],
-  [845,694,862,691,'#d56a50'],[863,691,880,686,'#b48da4']
+  [-58,-140,-42,-136,'#ecc385'],[-41,-135,-25,-132,'#8dc1ca'],
+  [-24,-132,-6,-131,'#f2cb9c'],[-5,-131,12,-132,'#ecaa51'],
+  [13,-132,30,-135,'#d56a50'],[31,-135,48,-140,'#b48da4']
 ] as const
 function bunting(c: Context, t: number, night: boolean) {
   c.save()
   c.lineWidth = 1.1
   c.lineJoin = 'round'
   c.strokeStyle = '#573628'
-  for (const [x, y, r, b, color] of pennants) {
+  const origin = sites.gate.stop
+  for (const [left, top, right, end, color] of pennants) {
+    const x = origin.x + left,
+      y = origin.y + top,
+      r = origin.x + right,
+      b = origin.y + end
     const gust = breeze(t, x) * 0.7 + 0.3 * sin(t * 4 - x * 0.05)
     const tip = (x + r) / 2 + gust * 2.7 + (y - b) * 0.7
     const bottom = (y + b) / 2 + 16 - Math.abs(gust) * 1.4
@@ -287,9 +309,9 @@ function bunting(c: Context, t: number, night: boolean) {
     c.fill()
   }
   c.globalCompositeOperation = 'screen'
-  for (const x of [725, 932]) {
+  for (const x of [origin.x - 107, origin.x + 100]) {
     c.globalAlpha = (night ? 0.72 : 0.32) + 0.14 * sin(t * 2.8 + x) + 0.08 * sin(t * 7 + x)
-    light(c, x, 706, night ? 46 : 19, '#ffc054ae')
+    light(c, x, origin.y - 120, night ? 46 : 19, '#ffc054ae')
   }
   c.restore()
 }
@@ -349,27 +371,99 @@ function gulls(c: Context, t: number) {
   }
 }
 
-export function air(c: Context, area: Zone, t: number, phase: TimeOfDay) {
-  if (!t) return
+export function air(c: Context, area: Zone, t: number, phase: TimeOfDay, climate?: Climate) {
+  const clear = !climate || climate.weather === 'clear'
+  if (!t) {
+    if (climate) atmosphere(c, climate, phase, 0, false)
+    return
+  }
   c.save()
   const night = phase === 'night'
-  if (!night) driftingShade(c, t)
+  if (!night && clear) driftingShade(c, t)
   if (area === 'bay') {
     bunting(c, t, night)
-    if (!night) gulls(c, t)
+    if (!night && clear) gulls(c, t)
   }
-  for (let i = 0; i < 32; i++) {
-    const f = (i * 0.786 + t * (0.084 + 0.016 * (i % 4))) % 1
-    const x = ((i * 539) % 1680) + sin(t + i) * 8 + f * 89
-    const y = ((i * 199) % 830) + (night ? 10 * sin(2 * t + i) : f * 186)
-    c.globalAlpha = 0.92 * sin(f * Math.PI)
-    if (night) {
-      light(c, x, y, 10, '#ffff8ea3')
-      c.fillStyle = '#fff8bb'
-      oval(c, x, y, 1.8, 1.8)
-    } else {
-      c.fillStyle = area === 'bay' && x < 530 ? '#ffc7d1' : i % 2 ? '#e9ce60' : '#b9c957'
-      oval(c, x, y, 3.6, 1.7 + 0.8 * sin(t * 4 + i), sin(t * 2 + i))
+  const season = climate?.season ?? 'spring'
+  if (clear && season !== 'winter')
+    for (let i = 0; i < 32; i++) {
+      const f = (i * 0.786 + t * (0.084 + 0.016 * (i % 4))) % 1
+      const x = ((i * 539) % 1680) + sin(t + i) * 8 + f * 89
+      const y = ((i * 199) % 830) + (night ? 10 * sin(2 * t + i) : f * 186)
+      c.globalAlpha = 0.92 * sin(f * Math.PI)
+      if (night) {
+        light(c, x, y, 10, '#ffff8ea3')
+        c.fillStyle = '#fff8bb'
+        oval(c, x, y, 1.8, 1.8)
+      } else {
+        c.fillStyle = area === 'bay' && x < 530 && season === 'spring' ? '#ffc7d1' : leaves[season][i % 2]
+        oval(c, x, y, 3.6, 1.7 + 0.8 * sin(t * 4 + i), sin(t * 2 + i))
+      }
+    }
+  c.restore()
+  if (climate) atmosphere(c, climate, phase, t, !clear && liteDistrict(area))
+}
+
+// The two cameras use the same screen-space weather. Draw in device pixels,
+// independent of zoom and pan. At t=0 keep only the still ambient colour.
+export function atmosphere(
+  c: Context,
+  climate: Climate,
+  phase: TimeOfDay,
+  t: number,
+  lite: boolean,
+  yaw = 0,
+  sunset = Number(phase === 'sunset'),
+) {
+  const { weather } = climate
+  if (weather === 'clear' && !sunset) return
+  c.save()
+  c.resetTransform()
+  const { width: w, height: h } = c.canvas
+  if (weather === 'clear') {
+    c.globalAlpha = sunset
+    const x = w * (0.28 + 0.32 * sin(yaw) + 0.05 * sin(t * 0.22))
+    const sun = c.createLinearGradient(x, -h * 0.08, x + w * 0.12, h * 0.45)
+    sun.addColorStop(0, '#ffbc6582')
+    sun.addColorStop(1, '#ffb45100')
+    c.fillStyle = sun
+    c.fillRect(0, 0, w, h * 0.72)
+  } else {
+    const snow = weather === 'snow'
+    c.fillStyle = snow
+      ? phase === 'night'
+        ? '#b8d5f018'
+        : '#d7f3ff28'
+      : phase === 'night'
+        ? '#26396730'
+        : '#304d803e'
+    c.fillRect(0, 0, w, h)
+    if (t) {
+      const size = Math.max(0.72, Math.min(2.8, Math.sqrt((w * h) / 800000)))
+      const count = Math.min(lite ? 66 : 194, Math.ceil((w * h) / (size * size * 3460)))
+      const wind = cos(yaw)
+      c.strokeStyle = '#cde9ff'
+      c.fillStyle = '#f2fcff'
+      // Batch by depth for two distinct speeds and only two stroke calls.
+      for (let d = 1; d <= 2; d++) {
+        c.globalAlpha = snow ? 0.34 + d * 0.23 : 0.12 + d * 0.13
+        c.lineWidth = size * (0.6 + d * 0.38)
+        c.beginPath()
+        for (let i = d - 1; i < count; i += 2) {
+          const drop = (i * 137.5 + t * (snow ? 33 : 410) * size * (1 + d * 0.35)) % (h + 30)
+          const x = (i * 379.7 + drop * wind * 0.16 + (snow ? sin(t * 0.95 + i) * 15 * size : 0) + w * 2) % w
+          const y = drop - 15
+          if (snow) {
+            const r = size * (d + 0.55)
+            c.fillRect(x, y, r, r)
+          } else {
+            const len = size * (5 + 3 * d)
+            c.moveTo(x, y)
+            c.lineTo(x + len * wind * 0.16, y + len)
+          }
+        }
+        if (!snow) c.stroke()
+      }
     }
   }
   c.restore()

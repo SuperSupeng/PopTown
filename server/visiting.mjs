@@ -59,19 +59,30 @@ export function passState(db, me, now) {
     }
   )
 }
-export function townWall(db, space, now = Date.now(), signs = false, place = '', visitor = '') {
-  const places = db
+// Read-only storefronts do not load the visitor's inbox, credits or collection.
+// Only the authenticated projection carries edit rights and a revision.
+export function storefrontList(db, space, now, visitor, selected = '', personal = false) {
+  return db
     .prepare(
-      `SELECT id,rule,(SELECT count(*) FROM artifacts WHERE place=p.id) AS count
- FROM places p WHERE space=? AND archived=0
+      `SELECT id,rule,d.decor,d.revision,p.owner=? AS mine,(SELECT count(*) FROM artifacts WHERE place=p.id) AS count
+ FROM places p LEFT JOIN place_decor d ON d.place=p.id WHERE space=? AND archived=0
  AND NOT EXISTS(SELECT 1 FROM blocks WHERE (a=? AND b=p.owner) OR (b=? AND a=p.owner))
- ORDER BY p.created DESC,p.rowid DESC LIMIT 100`,
+ ORDER BY p.id=? DESC,p.created DESC,p.rowid DESC LIMIT 100`,
     )
-    .all(space, visitor, visitor)
-    .map((p) => {
+    .all(visitor, space, visitor, visitor, selected)
+    .map(({ decor, revision, mine, ...p }) => {
       const rule = JSON.parse(p.rule)
-      return { ...p, rule, ...hoursAt(rule, now) }
+      return {
+        ...p,
+        rule,
+        ...hoursAt(rule, now),
+        ...(decor ? { decor: JSON.parse(decor) } : {}),
+        ...(personal ? { mine: !!mine, revision: revision ?? 0, archived: false } : {}),
+      }
     })
+}
+export function townWall(db, space, now = Date.now(), signs = false, place = '', visitor = '') {
+  const places = storefrontList(db, space, now, visitor)
   if (signs) return { now, places }
   const cups = db
     .prepare(

@@ -1,3 +1,4 @@
+import { validDecor } from '../shared/decor.mjs'
 import { discoverable, exclusions } from './discovery-policy.mjs'
 import { randomUUID } from 'node:crypto'
 import { meet, setupMeet } from './cup-meet.mjs'
@@ -47,6 +48,9 @@ export function setupLiving(db) {
   );
   CREATE TABLE IF NOT EXISTS remembrances (
     owner TEXT, item TEXT REFERENCES artifacts(id) ON DELETE CASCADE, seen INTEGER, PRIMARY KEY(owner,item)
+  );
+  CREATE TABLE IF NOT EXISTS place_decor (
+    place TEXT PRIMARY KEY REFERENCES places(id) ON DELETE CASCADE, revision INTEGER NOT NULL, decor TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS rulings (
     place TEXT REFERENCES places(id), voter TEXT, PRIMARY KEY(place,voter)
@@ -175,6 +179,21 @@ export function living(db, space, me, msg, selected = '', now = Date.now(), focu
               409,
             )
           run('UPDATE places SET archived=? WHERE id=?', +msg.archived, selected)
+          break
+        }
+        case 'decorate': {
+          check(owner, '只有店主可以布置。', 403)
+          check(!p.archived, '请先重新挂招牌。', 409)
+          check(validDecor(msg.decor), '请检查配色和家具位置。', 400)
+          const current = get('SELECT revision FROM place_decor WHERE place=?', selected)?.revision ?? 0
+          check(msg.revision === current, '布置已在别处更新，请重新打开店铺后再试。', 409)
+          run(
+            `INSERT INTO place_decor(place,revision,decor) VALUES(?,?,?)
+             ON CONFLICT(place) DO UPDATE SET revision=excluded.revision,decor=excluded.decor`,
+            selected,
+            current + 1,
+            JSON.stringify(msg.decor),
+          )
           break
         }
         case 'schedule': {
@@ -375,17 +394,18 @@ export function living(db, space, me, msg, selected = '', now = Date.now(), focu
       }
     }
   }
-  const placeQuery = `SELECT p.*,
+  const placeQuery = `SELECT p.*,d.revision,d.decor,
  (SELECT count(*) FROM artifacts WHERE place=p.id) count,
  (SELECT count(*) FROM rulings WHERE place=p.id) requests,
  EXISTS(SELECT 1 FROM rulings WHERE place=p.id AND voter=?) requested,
  EXISTS(SELECT 1 FROM follows WHERE place=p.id AND owner=?) following
- FROM places p WHERE p.space=?`
+ FROM places p LEFT JOIN place_decor d ON d.place=p.id WHERE p.space=?`
   const placeView = (p) => {
     const rule = JSON.parse(p.rule)
     return {
       id: p.id,
       mine: p.owner === me,
+      ...(p.decor ? { decor: JSON.parse(p.decor), revision: p.revision } : {}),
       rule,
       created: p.created,
       archived: !!p.archived,

@@ -1,10 +1,10 @@
 import { distance, type Point } from '../../packs/walk-map'
 import type { Neighbor } from '../townLife'
 import type { Player } from './streetActors'
-import { steps, walkFacing } from './walkCycle'
+import { steps, updateHeading, walkFacing, type Heading } from './walkCycle'
 
 type Sample = Player & { at: number }
-type Track = {
+type Track = Heading & {
   samples: Sample[]
   offset: Point
   last: number
@@ -111,6 +111,7 @@ export class StreetCrowd {
         track.travel = 0
         track.facing = point.facing
       }
+      updateHeading(track, motion, elapsed / 1000)
       track.drawn = drawn
       visible.push({
         ...peer,
@@ -118,6 +119,7 @@ export class StreetCrowd {
         ...steps(track.travel),
         facing: track.facing,
         motion,
+        heading8: track.heading8,
         grouped: 0,
       })
     }

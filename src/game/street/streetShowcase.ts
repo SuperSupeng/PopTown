@@ -1,39 +1,23 @@
-import { allStops, areaOf, type Destination, type Zone } from '../../packs/districts'
+import { displayAnchor, areaOf, type Destination, type Zone } from '../../packs/districts'
 import type { Item } from '../trails/trailMap'
 import type { Point } from '../../packs/walk-map'
 import { readArt } from '../trails/trailArtwork'
 import { clayPet, getCupArt, type TinyCup } from '../keepsakes'
 import { scoreFor } from '../trails/trailScore'
 
-type Display = Point & {
+export type Display = Point & {
   key: Destination
   id: string
   kind: string
   tint?: string
+  planter?: boolean
+  lantern?: boolean
   grid?: string[]
   notes?: number[]
   mug?: TinyCup
 }
-const offsets: Partial<Record<Destination, Point>> = {
-  picnic: { x: -86, y: -77 },
-  stage: { x: 117, y: -82 },
-  camp: { x: -90, y: -90 },
-  pier: { x: 80, y: -86 },
-  fountain: { x: 0, y: -144 },
-  hall: { x: -72, y: -109 },
-  lighthouse: { x: -13, y: 57 },
-  gate: { x: 68, y: -121 },
-  board: { x: 1, y: -91 },
-  coffee: { x: 40, y: -111 },
-  arcade: { x: 20, y: -128 },
-  clay: { x: -81, y: -133 },
-  vinyl: { x: 62, y: -123 },
-  beads: { x: -60, y: -124 },
-}
 function pin(key: Destination) {
-  const off = offsets[key] ?? { x: 0, y: -115 },
-    p = allStops[key]
-  return { key, x: p.x + off.x, y: p.y + off.y }
+  return { key, ...displayAnchor(key, 'work') }
 }
 export function storefronts(items: Item[], zone: Zone, mug?: TinyCup): Display[] {
   const display: Display[] = []
@@ -42,17 +26,21 @@ export function storefronts(items: Item[], zone: Zone, mug?: TinyCup): Display[]
     if (item.local || areaOf(item.to) !== zone || display.some((d) => d.key === item.to)) continue
     const art = readArt(item.data)
     const grid =
-      art?.kind === 'clay' ? clayPet({ ...art, title: '' }).grid : art?.kind === 'beads' ? art.grid : art?.motif
+      art?.kind === 'clay'
+        ? clayPet({ ...art, title: '' }).grid
+        : art?.kind === 'beads'
+          ? art.grid
+          : art?.motif
     const notes = item.kind === 'melody' ? scoreFor('vinyl', item.data).notes : undefined
     display.push({ ...pin(item.to), kind: item.kind, id: item.id, grid, notes })
     if (display.length === 5) break
   }
   return display
 }
-export function pieceAt(displays: Display[], point: Point) {
+export function pieceAt(displays: readonly Display[], point: Point) {
   return displays.find((p) => Math.abs(point.x - p.x) <= 29 && Math.abs(point.y - p.y) <= 31)
 }
-export function drawDisplays(ctx: CanvasRenderingContext2D, displays: Display[], time: number) {
+export function drawDisplays(ctx: CanvasRenderingContext2D, displays: readonly Display[], time: number) {
   if (!displays.length) return
   ctx.save()
   ctx.imageSmoothingEnabled = false
@@ -66,21 +54,34 @@ export function drawDisplays(ctx: CanvasRenderingContext2D, displays: Display[],
     const border = '#492339',
       paper = '#fff1bc'
     if (p.kind === 'place') {
-      rect('#42243166',-25,19,53,7)
-      rect(border,-21,-15,42,37)
-      rect('#b97746',-18,-7,36,26)
-      rect('#ffeb99',-15,-4,17,18)
-      rect(border, -8,-4,2,18)
-      rect(border, -15,3,17,2)
-      rect(border, 5,-3,11,22)
-      rect('#e5a854', 7,6,3,3)
-      rect(border,-24,-20,48,15)
-      rect(border,-20,-24,40,7)
-      rect(paper,-21,-17,42,9)
-      rect(paper,-18,-21,36,5)
-      for(let i=-2;i<=2;i++){
-        rect(p.tint||'#c44c49',i*9-3,-17,6,11)
-        rect(p.tint||'#c44c49',i*7-3,-21,6,5)
+      rect('#42243166', -25, 19, 53, 7)
+      rect(border, -21, -15, 42, 37)
+      rect('#b97746', -18, -7, 36, 26)
+      rect('#ffeb99', -15, -4, 17, 18)
+      rect(border, -8, -4, 2, 18)
+      rect(border, -15, 3, 17, 2)
+      rect(border, 5, -3, 11, 22)
+      rect('#e5a854', 7, 6, 3, 3)
+      rect(border, -24, -20, 48, 15)
+      rect(border, -20, -24, 40, 7)
+      rect(paper, -21, -17, 42, 9)
+      rect(paper, -18, -21, 36, 5)
+      for (let i = -2; i <= 2; i++) {
+        rect(p.tint || '#c44c49', i * 9 - 3, -17, 6, 11)
+        rect(p.tint || '#c44c49', i * 7 - 3, -21, 6, 5)
+      }
+      if (p.planter) {
+        rect(border, -26, 10, 13, 12)
+        rect('#d87543', -24, 12, 9, 8)
+        rect('#195640', -26, 5, 13, 7)
+        rect('#6caf57', -23, 2, 6, 7)
+        rect('#a4d469', -28, 4, 5, 4)
+      }
+      if (p.lantern) {
+        rect(border, 16, -9, 11, 16)
+        rect('#ef8840', 18, -6, 7, 11)
+        rect('#fff7a6', 20, -4, 3, 7)
+        rect('#fcbe49', 20, 7, 3, 4)
       }
       return
     }

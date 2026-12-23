@@ -1,5 +1,6 @@
+import { ResidentDiary, residentSchedule, vocations, type Vocation, type DiaryOptions } from './residentDiary'
 import { StreetSurprises } from './street/streetSurprises'
-import { steps, walkFacing, walkerHeight } from './street/walkCycle'
+import { steps, walkFacing, walkerHeight, updateHeading, type Heading } from './street/walkCycle'
 import type { Extras } from './keepsakes'
 import type { Facing, Lang, TimeOfDay, TownActor } from '../../shared/street'
 import { allStops, areaOf, passage, paths, type Destination, type Zone } from '../packs/districts'
@@ -79,33 +80,37 @@ const exchanges = [
   ['书看完了吗？', '还有最后一页。', 'Finished the book?', 'One page left.'],
 ]
 
-export type Resident = Point & {
-  id: number
-  sheet: Sheet
-  row: number
-  name: string
-  seat: Point
-  left: boolean
-  home: Destination
-  day: Destination
-  sunset: Destination
-  night: Destination
-  greeting: { zh: string; en: string }
-  area: Zone
-  goal: Destination
-  place: Point
-  wait: number
-  stride: number
-  facing: Facing
-  motion?: Point
-  route: Point[]
-  flip: boolean
-  turn: number
-  special: boolean
-  talk: number
-  line?: string
-  cooldown: number
-}
+export type Resident = Point &
+  Heading & {
+    id: number
+    job: Vocation
+    sheet: Sheet
+    row: number
+    name: string
+    seat: Point
+    left: boolean
+    home: Destination
+    day: Destination
+    sunset: Destination
+    night: Destination
+    greeting: { zh: string; en: string }
+    area: Zone
+    goal: Destination
+    place: Point
+    wait: number
+    stride: number
+    facing: Facing
+    indoor?: boolean
+    resting: number
+    chatting?: boolean
+    route: Point[]
+    flip: boolean
+    turn: number
+    special: boolean
+    talk: number
+    line?: string
+    cooldown: number
+  }
 export type Neighbor = Player &
   Extras &
   Pick<TownActor, 'name' | 'avatar' | 'id'> & {
@@ -139,7 +144,74 @@ const landmarks: [number, number, Destination][] = [
 ]
 type Walker = Neighbor & { route: Point[]; goal: Destination; stride: number }
 
+function createResident(
+  [sheet, row, name, x, y, left, home, day, sunset, night, zh, en]: Routine,
+  id: number,
+): Resident {
+  const start = morning[name] ?? home
+  const point = start === home ? { x, y } : { x: allStops[start].x, y: allStops[start].y }
+  return {
+    ...point,
+    id,
+    job: vocations[name],
+    resting: 30,
+    sheet,
+    row,
+    name,
+    seat:
+      sheet === 'residents' && Math.hypot(x - allStops[home].x, y - allStops[home].y) > 75
+        ? allStops[home]
+        : { x, y },
+    left,
+    home,
+    day,
+    sunset,
+    night,
+    greeting: { zh, en },
+    area: areaOf(start),
+    goal: start,
+    place: point,
+    wait: [1, 2, 9, 14, 20, 23].includes(id) ? 1 + (id % 5) : 9 + ((id * 13) % 24),
+    stride: 0,
+    facing: 'down',
+    route: [],
+    flip: left,
+    turn: 0,
+    special: start === home,
+    talk: 0,
+    cooldown: 0,
+  }
+}
+
+export function shopkeeper(site: Destination): Resident {
+  const id = routines.findIndex(([, , name]) => vocations[name].work === site)
+  const p = createResident(routines[id], id)
+  const { x, y } = allStops[site]
+  return {
+    ...p,
+    x,
+    y,
+    place: { x, y },
+    area: areaOf(site),
+    goal: site,
+    special: false,
+    flip: false,
+    indoor: true,
+  }
+}
+
 export class TownLife {
+  diary = new ResidentDiary()
+  connectTown(space: string, traveler: string, options?: DiaryOptions) {
+    const diary = new ResidentDiary(this.residents)
+    diary.connect(space, traveler, options)
+    this.guest = undefined
+    this.diary = diary
+    return () => {
+      if (this.diary === diary) this.diary = new ResidentDiary()
+    }
+  }
+
   places: ReturnType<typeof import('./living/worldClient').signs> = []
   displays: ReturnType<typeof import('./street/streetShowcase').storefronts> = []
   agents: Walker[] = []
@@ -245,6 +317,8 @@ export class TownLife {
       scout.route = paths[scout.area].route(scout, allStops[scout.goal])
     }
     for (const p of scout ? [...this.agents, scout] : this.agents) {
+      const x = p.x,
+        y = p.y
       let budget = dt * 170
       while (p.route.length && budget > 0) {
         const target = p.route[0],
@@ -264,44 +338,11 @@ export class TownLife {
         p.route.shift()
       }
       if (!p.route.length) p.stride = 0
+      updateHeading(p, p.stride ? { x: p.x - x, y: p.y - y } : undefined, dt)
       Object.assign(p, steps(p.stride))
     }
   }
-  residents: Resident[] = routines.map(
-    ([sheet, row, name, x, y, left, home, day, sunset, night, zh, en], id) => {
-      const start = morning[name] ?? home
-      const point = start === home ? { x, y } : { x: allStops[start].x, y: allStops[start].y }
-      return {
-        ...point,
-        id,
-        sheet,
-        row,
-        name,
-        seat:
-          sheet === 'residents' && Math.hypot(x - allStops[home].x, y - allStops[home].y) > 75
-            ? allStops[home]
-            : { x, y },
-        left,
-        home,
-        day,
-        sunset,
-        night,
-        greeting: { zh, en },
-        area: areaOf(start),
-        goal: start,
-        place: point,
-        wait: [1, 2, 9, 14, 20, 23].includes(id) ? 1 + (id % 5) : 9 + ((id * 13) % 24),
-        stride: 0,
-        facing: 'down',
-        route: [],
-        flip: left,
-        turn: 0,
-        special: start === home,
-        talk: 0,
-        cooldown: 0,
-      }
-    },
-  )
+  residents: Resident[] = routines.map(createResident)
   lang: Lang = 'zh'
   area: Zone = 'bay'
   player?: Player
@@ -310,12 +351,19 @@ export class TownLife {
   deskRequest?: Point
   meetAt?: Point & { area: Zone }
   guest?: Resident
+  private invitedOn = 0
   focusing = false
   private phase: TimeOfDay = 'day'
   private conversation = 0
   private silence = { bay: 0.65, commons: 1.2, valley: 1.6 }
 
   constructor() {
+    // Several older residents use the same shop's door as their home.
+    // Give the second arrival its own seat instead of stacking avatars.
+    for (const p of this.residents) {
+      if (this.residents.some((q) => q.id < p.id && q.home === p.home && distance(q.seat, p.seat) < 33))
+        p.seat = this.vacancy(p, p.home)
+    }
     for (const p of this.residents) {
       if (p.special) continue
       p.place = this.vacancy(p, p.goal)
@@ -351,14 +399,17 @@ export class TownLife {
     }
     if (area === this.area && this.player) reserved.push(this.player)
     let aroundCorner: Point | undefined
-    for (const gap of [52, 39]) {
-      for (const r of [56, 76, 98, 122, 146]) {
+    // At night the games room can fill up. Look along the next stretch
+    // of pavement before reusing an occupied door or giving up the errand.
+    for (const gap of [52, 39, 34]) {
+      for (const r of gap === 34 ? [44, 68, 95, 126, 154, 177, 198, 222] : [56, 76, 98, 122, 146]) {
         for (let i = 0; i < 24; i++) {
           const a = ((i + (p.id % 2) * 12) * Math.PI) / 12
           const x = Math.round(at.x + Math.cos(a) * r)
           const y = Math.round(at.y + Math.sin(a) * r)
           if (!paths[area].canWalk(x, y)) continue
-          if (reserved.some((q) => Math.abs(q.x - x) < gap && Math.abs(q.y - y) < gap + 6)) continue
+          if (reserved.some((q) => Math.abs(q.x - x) < gap && Math.abs(q.y - y) < Math.max(45, gap + 6)))
+            continue
           if (paths[area].clearPath(at, { x, y })) return { x, y }
           aroundCorner ??= { x, y }
         }
@@ -374,36 +425,93 @@ export class TownLife {
     if (!route.length) return false
     const first = route.find((q) => distance(q, p) > 0) ?? place
     p.facing = walkFacing(first.x - p.x, first.y - p.y)
-    p.motion = { x: first.x - p.x, y: first.y - p.y }
+    updateHeading(p, { x: first.x - p.x, y: first.y - p.y }, 0)
     if (!p.route.length) p.stride = 0
     Object.assign(p, {
       goal,
       route,
       place,
       special: false,
+      resting: 0,
       wait: together ? 42 : 9 + ((p.id * 7 + p.turn * 11) % 18),
       talk: 0,
       line: undefined,
     })
-    if (together) this.guest = p
+    if (together) {
+      this.diary.advance()
+      this.guest = p
+      this.invitedOn = this.diary.day
+    }
     return true
+  }
+
+  private calendarCheck = 0
+  // Recompute a shift from the town's date. A change of time or a new day
+  // never teleports an actor or interrupts an evening out at midnight.
+  schedule(p: Resident) {
+    return residentSchedule(p, this.diary.day)
+  }
+  closestFriend(p: Resident) {
+    return this.residents.reduce(
+      (best, q) => (q !== p && this.diary.affinity(p, q) > this.diary.affinity(p, best) ? q : best),
+      this.residents.find((q) => q.name === p.job.partner)!,
+    )
+  }
+  private errand(p: Resident, phase: TimeOfDay) {
+    const next = this.schedule(p)[phase]
+    if (p.turn % 3 === 2) {
+      // Drop in on a friend, or revisit a favourite table from a past outing.
+      const friend = this.closestFriend(p)
+      const drink = this.diary.bond(p).drink
+      if (drink && drink.day < this.diary.day && p.goal !== drink.at) return drink.at
+      if (!friend.route.length && friend.wait > 8 && friend.goal !== p.goal) return friend.goal
+    }
+    // Every other trip returns to the workplace or the original seat.
+    if (next !== p.goal) return next
+    const stop = p.turn % 3 === 1 ? p.job.work : p.home
+    return stop === p.goal ? p.day : stop
+  }
+  private meet(p: Resident) {
+    if (
+      !this.player ||
+      p.area !== this.area ||
+      !(p.goal === 'coffee' || p.goal === 'tea') ||
+      distance(this.player, allStops[p.goal]) > 90
+    )
+      return
+    this.guest = undefined
+    if (!this.diary.meet(p, p.goal, this.invitedOn)) return
+    p.flip = p.x > this.player.x
+    p.wait = Math.max(p.wait, 12)
+    p.talk = 4
+    p.cooldown = 12
+    p.line = this.lang === 'zh' ? '你来了！趁热喝吧。' : 'You made it! Cheers!'
   }
 
   private greet(p: Resident) {
     if (p.cooldown > 0 || p.wait < 5 || this.silence[p.area] > 0) return
-    const friend = this.residents.find(
-      (q) =>
-        q !== p &&
-        q.area === p.area &&
-        !q.route.length &&
-        q.wait > 5 &&
-        q.cooldown <= 0 &&
-        distance(p, q) < 99 &&
-        distance(p, q) > 25 &&
-        Math.abs(p.y - q.y) < 45,
-    )
+    const friend = this.residents
+      .filter(
+        (q) =>
+          q !== p &&
+          !q.chatting &&
+          q !== this.guest &&
+          q.area === p.area &&
+          !q.route.length &&
+          q.wait > 5 &&
+          q.cooldown <= 0 &&
+          distance(p, q) < 99 &&
+          distance(p, q) > 25 &&
+          Math.abs(p.y - q.y) < 45,
+      )
+      .sort((a, b) => this.diary.affinity(p, b) - this.diary.affinity(p, a))[0]
     if (!friend) return
-    const lines = exchanges[this.conversation++ % exchanges.length]
+    const known = this.diary.encounter(p, friend)
+    const lines =
+      known && known.day < this.diary.day
+        ? [friend.name + '，又见面了！', '还坐老地方？', 'Hi again, ' + friend.name + '!', 'Our usual table?']
+        : exchanges[this.conversation++ % exchanges.length]
+    this.diary.greet(p, friend)
     const index = this.lang === 'zh' ? 0 : 2
     p.flip = p.x > friend.x
     friend.flip = !p.flip
@@ -413,19 +521,31 @@ export class TownLife {
   }
 
   update(dt: number, phase: TimeOfDay) {
+    this.calendarCheck -= dt
+    let newDay = false
+    if (this.calendarCheck <= 0 || this.guest) {
+      this.calendarCheck = 1
+      newDay = this.diary.advance()
+      // A live invitation may cross midnight. After whole days asleep the
+      // player needs to invite the guest again before a drink can count.
+      if (this.guest && this.diary.day - this.invitedOn > 1) this.guest = undefined
+    }
     this.walkAgents(dt)
     for (const zone of ['bay', 'commons', 'valley'] as const) this.silence[zone] -= dt
     for (const p of this.residents) {
       p.cooldown -= dt
       p.talk -= dt
+      if (p.chatting) continue
       if (!p.route.length) {
-        if (phase !== this.phase && this.guest !== p) p.wait = Math.min(p.wait, 2 + ((p.id * 7) % 13))
-        this.greet(p)
+        if (this.guest === p) this.meet(p)
+        p.resting += dt
+        if ((newDay || phase !== this.phase) && this.guest !== p)
+          p.wait = Math.min(p.wait, 2 + ((p.id * 7) % 13))
+        if (p !== this.guest) this.greet(p)
         p.wait -= dt
         if (p.wait <= 0) {
           if (this.guest === p) this.guest = undefined
-          const next = p[phase]
-          let goal = p.goal === next ? (p.turn % 3 === 1 ? p.sunset : p.home) : next
+          let goal = this.errand(p, phase)
           // Alternate errands across the three districts. Delay returning
           // to a busy bay, without affecting player invitations or short walks.
           const outing = morning[p.name]
@@ -461,12 +581,13 @@ export class TownLife {
       }
       if (p.route.length) {
         if (p.x !== x || p.y !== y) {
-          p.motion = { x: p.x - x, y: p.y - y }
-          p.facing = walkFacing(p.motion.x, p.motion.y, p.facing)
+          const motion = { x: p.x - x, y: p.y - y }
+          updateHeading(p, motion, dt)
+          p.facing = walkFacing(motion.x, motion.y, p.facing)
         }
         continue
       }
-      p.motion = undefined
+      updateHeading(p, undefined, dt)
       const zone = areaOf(p.goal)
       if (zone !== p.area) {
         const gate = passage(zone, p.area)
@@ -484,6 +605,7 @@ export class TownLife {
         }
         p.special = p.place === p.seat
         p.flip = p.special ? p.left : p.x > allStops[p.goal].x
+        if (this.guest === p) this.meet(p)
       }
     }
     this.phase = phase

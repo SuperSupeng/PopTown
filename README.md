@@ -10,7 +10,15 @@ Shape a cup in the pottery studio. Hide a letter at the bottom and leave it at t
 
 You can walk around together, or leave something for the next person to find after you’ve logged off.
 
-Click your character or press **V** to see the street at eye level. Drag to look around. Click the ground to walk, or choose a storefront or resident to interact. On a phone, hold the forward arrow to keep walking. On a keyboard, move with **WASD** and turn with **← →**. Press **V** or **Esc** to return overhead at the same spot.
+Choose a shop and start walking. Click your character or press **V** to continue the same trip at eye level. Drag to look around, tap an exhibit to see the work, or tap the door to enter. Hold the forward arrow on a phone or use **WASD** on a keyboard to take over the walk. Turn with **← →**. Press **V** or **Esc** to return overhead.
+
+On a touchscreen, drag on the overhead map to steer. Indoors, tap furniture, press **E** at the counter or choose **Activities**. Walk out through the door or use **Esc**. Under **Shops**, open a shop you own and choose **Walk into this shop → Decorate**. Visitors can see your palette, plants and lamps on the street sign. Fifteen venues have dedicated interiors. Resident shops on the other nine sites use a shared workshop.
+
+Ask a resident about their plans or invite them for coffee. Meeting at the destination adds a shared memory to your journal. These relationships stay on the device per town and profile. The next visit catches up on resident encounters for up to 28 complete days away.
+
+Open the district guide to try different seasons and weather, turn on spatial ambience or switch one district to its classic presentation. The weather simulation uses six-hour intervals in Shanghai time. Use `/town?classic=valley` or `/town?current=valley` to temporarily override the local preference. Classic mode retains direct activity panels, the base map and access to saved shops.
+
+On a low-memory device, use `/town?lite=all` to reduce render resolution and skip detailed storefront downloads, or `/town?lite=bay` to limit the change to Cherry Bay.
 
 ## Try a drawing relay
 
@@ -63,4 +71,4 @@ The client uses TypeScript, Phaser and React. The Node and Cloudflare servers sh
 
 ## License and artwork
 
-[Apache-2.0](./LICENSE). A [sprite generator](./scripts/generate-assets.mjs) draws Main Street. Cherry Bay and West Street scenes and animation sheets were made with ImageGen from project concept art. Café backgrounds and characters also use generated artwork. Retain the [MediaPipe notices](./public/cup/hands/vendor/NOTICE.md) and [firmware licenses](./hardware/firmware-licenses.txt) when redistributing.
+[Apache-2.0](./LICENSE). A [sprite generator](./scripts/generate-assets.mjs) draws Main Street. District and West Street paintings, ground plates, shop fronts and character sheets use ImageGen artwork based on project concepts. Code assembles walking poses from those sheets. Café backgrounds and characters also use generated artwork. Retain the [MediaPipe notices](./public/cup/hands/vendor/NOTICE.md) and [firmware licenses](./hardware/firmware-licenses.txt) when redistributing.

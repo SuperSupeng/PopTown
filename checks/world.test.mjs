@@ -193,3 +193,43 @@ test('a late receipt can resolve its original and continuation outside the lates
   assert(focused.detail.items.some((a) => a.id === first.id))
   assert(!world.living(db, 'other', 'd', null, id, start, next.id).detail)
 })
+
+test('decor persists independently from a blueprint, is owner-only and rejects stale or invalid layouts', async (t) => {
+  const { call, db, open } = init(t)
+  const { townWall } = await import('../server/visiting.mjs')
+  const id = open()
+  const decor = { palette: 'rose', furniture: [{ kind: 'plant', slot: 5 }] }
+  const write = { action: 'decorate', id, revision: 0, decor }
+  assert.throws(() => call('guest', write), /店主/)
+  assert.throws(() => call('a', write, id, start, 'elsewhere'))
+  for (const invalid of [
+    null,
+    { ...decor, palette: 'orange' },
+    { ...decor, url: 'custom' },
+    { ...decor, furniture: {} },
+    ...[
+      [...decor.furniture, ...decor.furniture],
+      [null],
+      [{ kind: 'basket', slot: 1 }],
+      [{ kind: 'lamp', slot: -1 }],
+      [{ kind: 'lamp', slot: 6 }],
+      [{ kind: 'lamp', slot: 1.3 }],
+      [{ kind: 'lamp', slot: 1, note: 'private' }],
+    ].map((furniture) => ({ ...decor, furniture })),
+  ])
+    assert.throws(() => call('a', { ...write, decor: invalid }), /家具/)
+  assert.equal(call('a', write).detail.revision, 1)
+  assert.throws(() => call('a', write), /更新/)
+  world.setupLiving(db)
+  const visit = call('guest', null, id).detail
+  assert.deepEqual(visit.decor, decor)
+  assert.deepEqual(visit.rule, rule)
+  assert.deepEqual(townWall(db, 'test', start, true).places[0].decor, decor)
+  assert.equal(townWall(db, 'test', start, true).places[0].owner, undefined)
+  assert.equal(townWall(db, 'elsewhere', start, true).places.length, 0)
+  call('a', { action: 'archive', id, archived: true })
+  assert.throws(() => call('a', { ...write, revision: 1 }), /招牌/)
+  assert.equal(townWall(db, 'test', start, true).places.length, 0)
+  call('a', { action: 'archive', id, archived: false })
+  assert.equal(call('a', { ...write, revision: 1, decor: { ...decor, furniture: [] } }).detail.revision, 2)
+})

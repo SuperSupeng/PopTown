@@ -1,7 +1,11 @@
 export type Point = { x: number; y: number }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-export function makePaths({ width, height }: { width: number; height: number }, ground: number[][], blocked: number[][] = []) {
+export function makePaths(
+  { width, height }: { width: number; height: number },
+  ground: number[][],
+  blocked: number[][] = [],
+) {
   // Precompute once, including the margins beside narrow passages. Both
   // keyboard motion and click routing consult the same one-pixel walk mask.
 
@@ -10,7 +14,12 @@ export function makePaths({ width, height }: { width: number; height: number }, 
     const result = new Uint8Array(width * height)
     for (const points of [...ground, ...blocked]) {
       const fill = blocked.includes(points) ? 0 : 1
-      for (let y = 0; y < height; y++) {
+      // Local building footprints usually span only a few rows. Clip them
+      // to the zone so overhanging parts cannot fill a neighbouring row.
+      const ys = points.filter((_, i) => i % 2 === 1)
+      const first = Math.max(0, Math.ceil(Math.min(...ys)))
+      const end = Math.min(height, Math.ceil(Math.max(...ys)))
+      for (let y = first; y < end; y++) {
         const hits: number[] = []
         for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
           const y1 = points[j + 1],
@@ -21,7 +30,9 @@ export function makePaths({ width, height }: { width: number; height: number }, 
         }
         hits.sort((a, b) => a - b)
         for (let i = 0; i < hits.length; i += 2) {
-          result.fill(fill, y * width + Math.ceil(hits[i]), y * width + Math.ceil(hits[i + 1]))
+          const left = Math.max(0, Math.ceil(hits[i]))
+          const right = Math.min(width, Math.ceil(hits[i + 1]))
+          if (right > left) result.fill(fill, y * width + left, y * width + right)
         }
       }
     }

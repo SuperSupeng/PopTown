@@ -2,6 +2,20 @@
 
 The first public series is 0.1.x. Patch releases preserve room data and deployed interfaces. Minor releases may change early interfaces and must document any required migration. Version 1.0 will mark a stable compatibility commitment.
 
+## v0.3.0
+
+Press **V** or tap your character to switch between the map and street level without losing your route. The new camera reduces stretching at the edges of wide screens and keeps doors, signs and residents in proportion as you turn. Walking animations follow the distance traveled.
+
+Explore 15 venue interiors, arrange furniture in your own shop and meet residents for coffee or tea. Each district has seasonal weather, optional ambient sound and a classic view. A low-detail mode is available at `/town?lite=all`.
+
+Upgrade the server and web assets together. Keep the existing database and identity keys. The server creates the shop decoration table automatically. Resident memories stay on the current device.
+
+点自己的角色或按 **V**，就能在俯视和第一人称之间切换，走到一半的路线会保留。这次减轻了宽屏边缘的拉伸，修正了转身时店门、招牌和人物的比例。人物按实际走过的距离迈步。
+
+现在可以走进 15 个场所，给自己的店布置家具，约镇民喝咖啡或茶。每个街区都能单独切换经典视图，还可以调节季节和天气、开启环境音。低配置设备可用 `/town?lite=all` 进入精简模式。
+
+升级时请同时更新服务端和网页，保留原数据库和身份密钥。服务端会自动创建店铺布置表。与镇民的共同回忆保存在当前设备。
+
 ## v0.2.0
 
 Residents can change a verified email, export personal records and close an account. The passport now explains storage, privacy and device boundaries. Moderators can handle reports and appeals per room. Playtest measurement requires consent. The release checks include a fresh source installation and an isolated capacity test. Production deployment is opt-in.

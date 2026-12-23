@@ -254,3 +254,27 @@ test('a verified scout suggestion opens a public piece, disappears on withdrawal
   await run('/trail-api', guest, { action: 'remove', id: entry.id })
   assert(!(await run('/world-api', owner)).pass.finding)
 })
+test('shop decor is projected to a second traveler on the same street only', async (t) => {
+  const run = prepare(t),
+    owner = randomUUID(),
+    visitor = randomUUID()
+  const api = '/world-api?space=lake'
+  const {
+    detail: { id },
+  } = await run(api, owner, { action: 'open', rule: sketch('咖啡馆「雨天茶室」交换一句话') })
+  const decor = { palette: 'sage', furniture: [{ slot: 1, kind: 'lamp' }] }
+  const edit = { action: 'decorate', id, revision: 0, decor }
+  await run(api, visitor, edit, 403)
+  await run('/world-api', owner, edit, 404)
+  const result = await run(api, owner, edit)
+  assert.equal(result.detail.revision, 1)
+  await run(api, owner, edit, 409)
+  const { places } = await run(api + '&signs=1', visitor)
+  assert.deepEqual(places[0].decor, decor)
+  assert.equal(places[0].owner, undefined)
+  assert.equal(places[0].mine, false)
+  assert.equal((await run(api + '&signs=1', owner)).places[0].mine, true)
+  assert.equal((await run('/wall-api?space=lake&signs=1')).places[0].mine, undefined)
+  assert.equal((await run('/world-api?signs=1', visitor)).places.length, 0)
+  assert.deepEqual((await run(api + '&place=' + id, visitor)).detail.decor, decor)
+})

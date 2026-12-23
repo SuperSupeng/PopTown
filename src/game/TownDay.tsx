@@ -3,6 +3,7 @@ import { planGrace, type BoardPlan } from './boardPlans'
 import { useScout } from './useTownScout'
 import { focusStarted, focusEnded, restoreTimer, persistTimer } from './trails/deskMemory'
 import { isSite, stops } from './trails/trailMap'
+import { ResidentVisit, ResidentLog, visitNeighbor } from './ResidentVisit'
 import TownFestival from './TownFestival'
 import { useKeepsakes, CupPreview } from './TownKeepsakes'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -24,7 +25,7 @@ type Props = {
   setPanel: (panel?: DayPanel) => void
   area: Zone
   jump: (zone: Zone) => void
-  travel: (dest: Destination) => void
+  travel: (dest: Destination, arrived?: () => void) => void
   plans: BoardPlan[]
   presence?: Destination
   hidden: boolean
@@ -157,7 +158,6 @@ export default function TownDay({
     setStamps(progress(today))
     open(false)
   }, [today, diaryKey])
-  const [reply, respond] = useState('')
   const [arrived, remember] = useState<string[]>([])
   const [finished, finish] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -371,6 +371,17 @@ export default function TownDay({
             <button className="day-toast" onClick={() => travel(due.dest)}>
               {l('到约定时间了', 'Meet now')} · {name(due.dest)} · {l('出发', 'Go')} →
             </button>
+          ) : life.guest ? (
+            <button
+              className="day-toast"
+              onClick={() => {
+                if (life.guest) visitNeighbor(life, life.guest, travel)
+              }}
+            >
+              {life.guest.name} ·{' '}
+              {life.guest.route.length ? l('正在去', 'On the way to ') : l('等你来', 'Waiting at ')}
+              {name(life.guest.goal)} →
+            </button>
           ) : scout?.report?.unread ? (
             <button className="day-toast" onClick={scoutHere}>
               {scout.report.story
@@ -405,7 +416,6 @@ export default function TownDay({
           key={person?.name || String(panel)}
           open
           onClose={() => {
-            respond('')
             setPanel(undefined)
           }}
           title={title}
@@ -450,6 +460,7 @@ export default function TownDay({
                   </small>
                 </div>
                 {agenda}
+                <ResidentLog life={life} lang={lang} name={name} travel={travel} />
                 {next && (
                   <>
                     <b>{intro}</b>
@@ -491,57 +502,22 @@ export default function TownDay({
               </>
             )}
             {person && (
-              <>
-                <small>
-                  {person.route.length
+              <ResidentVisit
+                life={life}
+                person={person}
+                lang={lang}
+                name={name}
+                travel={travel}
+                activity={
+                  person.route.length
                     ? l('正前往 ', 'Walking to ') + name(person.goal)
                     : person.name === 'Leo' && person.special
                       ? l('在舞台弹琴', 'Playing guitar')
                       : person.name === 'Kai' && person.special
                         ? l('在码头钓鱼', 'Fishing')
-                        : activities[person.goal][zh ? 0 : 1] + ' · ' + name(person.goal)}
-                </small>
-                <p className="day-paper">{person.greeting[lang]}</p>
-                <div className="day-flex">
-                  <button
-                    onClick={() =>
-                      respond(
-                        l('白天常去', 'I spend my mornings at ') +
-                          name(person.day) +
-                          l('，傍晚去', ' and sunsets at ') +
-                          name(person.sunset) +
-                          l('，入夜后在', '. After dark, try ') +
-                          name(person.night) +
-                          l('就能找到我。', '.'),
-                      )
-                    }
-                  >
-                    {l('今天有什么安排？', 'Plans today?')}
-                  </button>
-                  <button
-                    onClick={() => {
-                      const dest = person.goal === 'coffee' ? 'tea' : 'coffee'
-                      if (life.send(person, dest, true)) {
-                        respond('')
-                        travel(dest)
-                      }
-                    }}
-                  >
-                    {l('约杯', 'Meet for ')}
-                    {person.goal === 'coffee' ? l('茶', 'tea') : l('咖啡', 'coffee')} →
-                  </button>
-                </div>
-                {reply && <p>{reply}</p>}
-                <button
-                  onClick={() => {
-                    respond('')
-                    travel(person.goal)
-                  }}
-                >
-                  {l('去', 'Visit ')}
-                  {name(person.goal)} →
-                </button>
-              </>
+                        : activities[person.goal][zh ? 0 : 1] + ' · ' + name(person.goal)
+                }
+              />
             )}
             {panel === 'office' && (
               <>
@@ -766,36 +742,42 @@ export default function TownDay({
                   {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
                     l('本机地址仅限这台设备使用。', 'Localhost links only work on this device.')}
                 </small>
-                {[...people].sort((a,b)=>Number(b.id===peer)-Number(a.id===peer)).map((p) => (
-                  <div className="day-row" key={p.id} style={p.id===peer?{backgroundColor:'#ffebba'}:undefined}>
-                    <b>
-                      {p.name}
-                      {p.id === id ? l('（我）', ' (me)') : ''}
-                    </b>
-                    <span>
-                      {p.end > now
-                        ? p.task + ' ' + clock(p.end - now)
-                        : p.activity
-                          ? name(p.activity as Destination)
-                          : zoneNames[p.area][lang]}
-                    </span>
-                    {p.id !== id && (
-                      <button
-                        onClick={() => {
-                          if (p.activity && isSite(p.activity)) return travel(p.activity)
-                          if (p.end > now) return travel('office')
-                          const friend = life.neighbors.find((person) => person.id === p.id)
-                          if (friend) {
-                            life.meetAt = { x: friend.x, y: friend.y, area: friend.area }
-                            jump(friend.area)
-                          }
-                        }}
-                      >
-                        {l('去找TA', 'Join')}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                {[...people]
+                  .sort((a, b) => Number(b.id === peer) - Number(a.id === peer))
+                  .map((p) => (
+                    <div
+                      className="day-row"
+                      key={p.id}
+                      style={p.id === peer ? { backgroundColor: '#ffebba' } : undefined}
+                    >
+                      <b>
+                        {p.name}
+                        {p.id === id ? l('（我）', ' (me)') : ''}
+                      </b>
+                      <span>
+                        {p.end > now
+                          ? p.task + ' ' + clock(p.end - now)
+                          : p.activity
+                            ? name(p.activity as Destination)
+                            : zoneNames[p.area][lang]}
+                      </span>
+                      {p.id !== id && (
+                        <button
+                          onClick={() => {
+                            if (p.activity && isSite(p.activity)) return travel(p.activity)
+                            if (p.end > now) return travel('office')
+                            const friend = life.neighbors.find((person) => person.id === p.id)
+                            if (friend) {
+                              life.meetAt = { x: friend.x, y: friend.y, area: friend.area }
+                              jump(friend.area)
+                            }
+                          }}
+                        >
+                          {l('去找TA', 'Join')}
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 <hr />
                 {agenda}
                 <b>{l('约好碰面', 'Make a plan')}</b>

@@ -300,3 +300,21 @@
   .town .west-tools :is(button,a) {padding:0 4px;min-width:25px;}
   .town .west-tools .west-panel {font-size:12px;}
 }
+
+.west[hidden] { display:none }
+.west-settings {
+  display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px;
+  border-block:1px solid #ffdf9a40; padding:10px 0; margin:8px 0;
+}
+.west-settings label { display:grid; gap:5px; font-size:13px; color:#ffdf9a }
+.west .west-settings :is(select,button) {
+  min-height:40px; min-width:0; font:inherit; font-size:14px; color:#fff2ce; border:1px solid #ffc78a52;
+  background:#462637; border-radius:7px; padding:5px 6px; justify-content:center;
+}
+.west .west-settings button[aria-pressed=true] { background:#325e52 }
+.west-settings .district-version:only-child { grid-column:1/-1 }
+.indoor-state:not([hidden]) {
+  position:absolute; inset:0; display:flex; gap:16px; align-items:center; justify-content:center; flex-wrap:wrap;
+  color:#ffedc4; background:#382130;
+}
+.indoor-state button { font:inherit; color:#442537; background:#ffcf86; border-radius:8px; padding:12px }

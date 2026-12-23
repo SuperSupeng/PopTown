@@ -1,3 +1,4 @@
+import type { Decor } from '../street/interior/layout'
 import { commandFetch } from '../../lib/commandFetch'
 import { traveler } from '../traveler'
 import {
@@ -10,11 +11,13 @@ import {
   type Theme,
   type Medium,
 } from '../../../shared/blueprint.mjs'
-import { areaOf, allStops, type Zone } from '../../packs/districts'
+import { areaOf, displayAnchor, type Zone } from '../../packs/districts'
 import type { Lang } from '../../../shared/street'
 import { space } from '../bayIdentity'
 import { isSite, label } from '../trails/trailMap'
 export type Place = {
+  decor?: Decor
+  revision?: number
   id: string
   rule: Rule
   mine: boolean
@@ -28,6 +31,17 @@ export type Place = {
   next?: number
   end?: number
 }
+export type ShopSign = Pick<Place, 'id' | 'mine' | 'open' | 'archived' | 'rule' | 'decor' | 'revision'>
+export async function getSigns(signal: AbortSignal, place = ''): Promise<ShopSign[]> {
+  const response = await commandFetch('/world-api?' + new URLSearchParams({ space, signs: '1', place }), {
+    signal,
+    cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + traveler() },
+  })
+  if (!response.ok) throw Error('无法读取店铺')
+  return (await response.json()).places
+}
+
 export type Craft = {
   spark?: 'new' | 'sent' | 'received' | 'linked' | 'join' | 'on'
   id: string
@@ -188,7 +202,8 @@ export function decodeBlueprint(encoded: string): Rule | undefined {
     return
   }
 }
-export function signs(places: Place[], zone: Zone) {
+const awning = { honey: '#d38c34', sage: '#3e8666', rose: '#d95476', indigo: '#515594' }
+export function signs(places: ShopSign[], zone: Zone, classic = false) {
   const seen = new Set<string>()
   return places
     .filter((p) => {
@@ -198,15 +213,19 @@ export function signs(places: Place[], zone: Zone) {
       return true
     })
     .map((p) => {
-      const key = p.rule.site,
-        stop = allStops[key]
+      const key = p.rule.site
       return {
         id: p.id,
         key,
-        x: stop.x,
-        y: stop.y + 32,
+        ...displayAnchor(key, 'place'),
         kind: 'place',
-        tint: paint[p.rule.theme],
+        tint: !classic && p.decor ? awning[p.decor.palette] : paint[p.rule.theme],
+        ...(!classic && p.decor
+          ? {
+              planter: p.decor.furniture.some((item) => item.kind === 'plant'),
+              lantern: p.decor.furniture.some((item) => item.kind === 'lamp'),
+            }
+          : {}),
         title: p.rule.title,
       }
     })

@@ -2,8 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Lang } from '../../../shared/street'
 import type { Zone } from '../../packs/districts'
 import type { TownLife } from '../townLife'
-import { space } from '../bayIdentity'
-import { signs, decodeBlueprint, type Tab, type Place } from './worldClient'
+import { signs, getSigns, decodeBlueprint, type Tab, type ShopSign } from './worldClient'
 import { Awning } from './WorldArt'
 import './living.css'
 const Desk = lazy(() => import('./LivingDesk'))
@@ -28,18 +27,20 @@ function entry() {
 export default function TownLiving({
   life,
   area,
+  classic,
   lang,
   hidden,
   onOpenChange,
 }: {
   life: TownLife
   area: Zone
+  classic?: boolean
   lang: Lang
   hidden: boolean
   onOpenChange: (b: boolean) => void
 }) {
   const [start, set] = useState(entry)
-  const [places, update] = useState<Place[]>([])
+  const [places, update] = useState<ShopSign[]>([])
   const [refresh, tick] = useState(0)
   const open = !!start
   useEffect(() => onOpenChange(open), [open, onOpenChange])
@@ -53,19 +54,19 @@ export default function TownLiving({
   }, [])
   useEffect(() => {
     const ctrl = new AbortController()
+    let loading = false
+    const reload = () => tick((n) => n + 1)
+    window.addEventListener('town:decor', reload)
     const load = async () => {
-      if (document.hidden || open) return
+      if (document.hidden || open || loading) return
+      loading = true
       try {
-        const response = await fetch('/wall-api?space=' + space + '&signs=1', {
-          cache: 'no-store',
-          signal: ctrl.signal,
-        })
-        if (response.ok) {
-          const data = await response.json()
-          if (!ctrl.signal.aborted) update(data.places)
-        }
+        const data = await getSigns(ctrl.signal)
+        if (!ctrl.signal.aborted) update(data)
       } catch {
         /* Keep walking when the town service is offline. */
+      } finally {
+        loading = false
       }
     }
     void load()
@@ -73,16 +74,17 @@ export default function TownLiving({
     document.addEventListener('visibilitychange', load)
     return () => {
       ctrl.abort()
+      window.removeEventListener('town:decor', reload)
       clearInterval(timer)
       document.removeEventListener('visibilitychange', load)
     }
   }, [open, refresh])
   useEffect(() => {
-    life.places = signs(places, area)
+    life.places = signs(places, area, classic)
     return () => {
       life.places = []
     }
-  }, [life, area, places])
+  }, [life, area, places, classic])
   return (
     <>
       {!hidden && !open && (

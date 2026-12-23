@@ -8,7 +8,7 @@ const clamp = (v: number, limit: number) => Math.min(Math.max(v, 0), Math.max(0,
 export function streetZoom(w: number, h: number) {
   const ratio = w / Math.max(1, h)
   const landscape = clamp((ratio - 0.55) / 1.15, 1)
-  return Math.max(1.12, Math.min(1.12 + landscape * 0.26, 2.48 / Math.max(1, ratio)))
+  return Math.max(1.12, Math.min(1.12 + landscape * 0.21, 2.48 / Math.max(1, ratio)))
 }
 
 // Budget extra magnification against the source map. A retina display or

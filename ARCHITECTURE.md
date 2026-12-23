@@ -48,7 +48,7 @@ See [security](./SECURITY.md) for public access, retention windows and recovery 
 | [cloudflare/pages](./cloudflare/pages/) | Public origin, static responses and private service binding | Bundles the route contract, keeps storage in the backend |
 | [public](./public/) | Standalone café and controller applications, art, locally served models and notices | Every file here is intended for visitors. No writable application state |
 
-The map lives in [src/packs](./src/packs/). Under [src/game](./src/game/), the town canvas and movement remain at the top level. Feature directories hold their UI, protocol clients, styles and local helpers.
+The map lives in [src/packs](./src/packs/). The [street controller](./src/game/street/streetController.ts) drives the district and courtyard canvases. Feature directories hold their UI, protocol clients, styles and local helpers.
 
 | Feature | Client | Server |
 | --- | --- | --- |
@@ -57,6 +57,50 @@ The map lives in [src/packs](./src/packs/). Under [src/game](./src/game/), the t
 | Cross-town exchange and passports | [harbor](./src/game/harbor/) | [harbor.mjs](./server/harbor.mjs) |
 | Phone, motion and controller input | [remote](./src/game/remote/), [motion](./src/game/motion/) | [bay-live.mjs](./server/bay-live.mjs) relays paired phone messages. Sensor processing stays on the device |
 | Main Street and West Street rendering | [street](./src/game/street/) | [main-world.mjs](./server/main-world.mjs) owns the public Main Street simulation |
+
+## One walk, two cameras
+
+The three districts under `/town` share a continuous coordinate system within each district. Both cameras use the same feet, stop IDs and room connection. The first-person renderer projects a textured floor, upright actors and building faces onto Canvas 2D. Main Street keeps its Phaser scene. West Street shares the movement controller and uses its own map and painter.
+
+1. [Site definitions](./src/packs/siteDefinitions.ts) and [scenery](./src/packs/sceneProps.ts) describe objects relative to their reference points in the overhead art. The [compiler](./src/packs/siteCompiler.ts) places each instance. A painted silhouette controls occlusion, a simpler roof controls selection and ground footprints block movement. The projection, exhibit slots, shop signs, window lights and weather all use the placed instance.
+2. [StreetJourney](./src/game/street/streetJourney.ts) owns one path and its arrival action. A new trip or manual movement supersedes the previous action. Looking around, switching cameras and loading textures leave the path intact. The controller clears the completed trip before calling the shop interface. A guided visit can continue underneath an open workshop.
+3. [StreetFrames](./src/game/street/streetFrame.ts) advances the local population and samples the room once per animation frame. Both views consume the same positions, steps, pets and exhibits. The snapshot borrows resident objects for the current frame only. The local gait advances by distance walked after collision. The room still receives the original four step values. [Walk frames](./src/game/street/walkFrames.ts) bound the overhead pose cache to ten sheets.
+4. [Overhead layers](./src/game/street/townLayers.ts) interleave walkers and foreground masks by ground depth. Unchanged maps use the source painting directly. When moving an instance in the layout, keep its original source coordinate and override its foot anchor. The compositor restores old plots from the district ground image before drawing any relocated cutouts. Moving buildings in a live room requires compatible collision maps on all clients.
+5. [Street view](./src/game/street/eye/scene.ts) draws visible faces in depth order. [Picking](./src/game/street/eye/visibility.ts) checks that order in reverse, including transparent regions. Both views check a selected exhibit against the latest visible ID before opening it. A publication or withdrawal updates the room projection without changing the building.
+
+The first-person module loads on demand. The packed atlas remains available while optional close-ups load or when a close-up fails. If the street-level scene fails to open, the overhead walk continues and the visitor can retry. Add `?lite=bay`, `?lite=commons`, `?lite=valley` or `?lite=all` to a local town URL to cap canvas density at 1, reduce landscape sampling and skip close-up downloads. The switch applies to presentation only. It keeps the same layout, walking rules, hit targets and persistence.
+
+[Runtime tests](./tests/street-runtime.test.ts) exercise twenty camera changes on a single visit, manual takeover, withdrawn exhibits, late loads, disconnects and district exits. For optional pixel-level checks, make `@napi-rs/canvas` available to Node via `NODE_PATH`, then run these commands from the repository root.
+
+```sh
+node scripts/check-walk-actors.mjs
+node scripts/check-street-art.mjs
+node scripts/check-street-performance.mjs
+```
+
+The scripts use local WebP files and an offscreen canvas. The first checks all 26 residents and the default traveler at eight headings, 24 phases and two scales. The second checks doors, exhibit and sign selection, removal, the café shelf and moving buildings in all three districts. Browser frame pacing, touch handling and network conditions require separate on-device testing.
+
+The performance script reports the median and 95th percentile of offscreen rendering with pixel readback. A 32-person run uses the player and 31 peers. The 60-second simulation checks every tick and samples both cameras across four seasons and three weather conditions.
+
+### Districts and interiors
+
+Each district can opt into the previous presentation independently in [streetDetail.ts](./src/game/street/streetDetail.ts). Repeated `classic` and `current` parameters select districts, with `classic` winning conflicts. A saved preference applies to one town and district in this browser. The switch retains the player's feet and facing, keeps the room socket and uses the original storefront panel, foreground occlusion and seasonal defaults. Collision geometry, movement fixes and the database stay shared. The separate `lite` option controls image density and texture downloads.
+
+[IndoorVisit](./src/game/street/IndoorVisit.tsx) suspends outdoor drawing while the population and room connection continue. The visitor can return to the doorway or launch the existing activity. Direct `play` links still open that activity. The interior floorplan derives collision regions, approach points and hit tests from furniture slots. [Decor](./shared/decor.mjs) limits the available palette, items and positions. A shop owner saves a revision through the existing transactional command handler. A stale write returns HTTP 409. The decoration table is additive and is independent of the shop blueprint. Authenticated street signs apply block filtering and carry edit rights. Public wall data excludes ownership.
+
+The local diary stores a bounded record of conversations and outings per town and profile. After an absence, only resident-to-resident meetings are calculated for the most recent 28 complete Shanghai days. Player meetings require both participants at the destination. Seasonal and weather overrides are session preferences. Audio starts after an explicit gesture.
+
+### Integration checks
+
+Build the app with Node 24, then install optional test dependencies into a temporary directory and point `POPTOWN_DOM_DIR` at it. The DOM runner loads production HTML, styles and lazy React modules. It uses Canvas2D, ephemeral SQLite, Node's HTTP parser and WebSocket messages over local in-memory streams. It checks meeting and reloading, two independent travelers, shop updates, cancellation, disconnect and reconnect, all three districts and deep links.
+
+```sh
+export POPTOWN_DOM_DIR="$(mktemp -d)"
+npm install --prefix "$POPTOWN_DOM_DIR" --no-save --ignore-scripts jsdom@30.0.1 @napi-rs/canvas@0.1.89
+node --experimental-vm-modules checks/town-dom.mjs
+```
+
+After building the web app, run `node checks/town-browser.mjs` with a local Chrome installation and `POPTOWN_BROWSER_DIR` pointing to a directory containing `playwright-core`. The CI Chrome job uses two temporary contexts and a disposable server to check the built application, mobile viewports, touch interactions and audio activation. Physical hardware and network latency require separate measurements.
 
 ## State and access
 

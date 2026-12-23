@@ -3,15 +3,15 @@ import { TOWN_ARRIVAL, TOWN_SIZE, TOWN_STOPS, hitTown, townPaths } from '../../p
 import { ARRIVAL, WEST_SIZE, WEST_STOPS, hitWest, westPaths } from '../../packs/west-street'
 import {
   campusSize,
-  exits,
+  arrivals,
+  crossings,
   hitRoom,
   paths,
   rooms,
-  trailSign,
   zoneNames,
   type Zone,
 } from '../../packs/districts'
-import { distance, type Point } from '../../packs/walk-map'
+import type { Point } from '../../packs/walk-map'
 import type { StreetPainter } from './streetActors'
 
 export type Place = Point & {
@@ -28,7 +28,7 @@ export type StreetMap = {
   stops: Record<string, Place>
   paths: typeof westPaths
   hit: (p: Point) => string | undefined
-  load: () => Promise<StreetPainter>
+  load: (classic?: boolean) => Promise<StreetPainter>
   tour: [Point, TimeOfDay, Facing][]
   speed: number
   stride: number
@@ -103,11 +103,9 @@ export const panorama: StreetMap = {
 }
 
 function district(area: Zone): StreetMap {
+  const portals = crossings[area]
   const gates = Object.fromEntries(
-    Object.entries(exits[area]).map(([key, p]) => [
-      'to_' + key,
-      { ...p, name: zoneNames[key as Zone], to: key as Zone },
-    ]),
+    portals.map(({ key, to, stop }) => [key, { ...stop, name: zoneNames[to], to }]),
   )
   const local = Object.entries(rooms).filter(([, r]) => r.area === area)
   const stops = area === 'bay' ? TOWN_STOPS : Object.fromEntries(local)
@@ -122,22 +120,17 @@ function district(area: Zone): StreetMap {
     stops: { ...stops, ...gates },
     tour,
     size: area === 'bay' ? TOWN_SIZE : campusSize,
-    arrival: area === 'bay' ? TOWN_ARRIVAL : area === 'commons' ? { x: 836, y: 482 } : { x: 836, y: 690 },
+    arrival: arrivals[area],
     thumbnail: '/assets/town/' + area + '-walk.webp',
     hit(point) {
       return (
-        Object.keys(gates).find((k) => {
-          const sign = trailSign(gates[k])
-          return (
-            distance(gates[k], point) < 32 ||
-            (Math.abs(point.x - sign.x) < 62 && Math.abs(point.y - sign.y + 5) < 17)
-          )
-        }) ?? (area === 'bay' ? hitTown(point) : hitRoom(area, point))
+        portals.find((portal) => portal.hit(point))?.key ??
+        (area === 'bay' ? hitTown(point) : hitRoom(area, point))
       )
     },
-    async load() {
+    async load(classic) {
       const { loadTownPainter } = await import('../townArt')
-      return loadTownPainter(area)
+      return loadTownPainter(area, classic)
     },
   }
 }

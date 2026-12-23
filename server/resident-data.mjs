@@ -9,7 +9,8 @@ const sections = {
   letters: 'SELECT kind,body,status,createdAt FROM exchanges WHERE guest=? ORDER BY createdAt,id',
   messages: 'SELECT body,createdAt FROM messages WHERE sender=? ORDER BY rowid',
   works: 'SELECT id,src,dest,title,text,kind,author,data,createdAt FROM trails WHERE owner=? ORDER BY rowid',
-  shops: 'SELECT id,rule,game,created,archived FROM places WHERE owner=? ORDER BY rowid',
+  shops:
+    'SELECT p.id,p.rule,p.game,p.created,p.archived,d.decor,d.revision FROM places p LEFT JOIN place_decor d ON d.place=p.id WHERE p.owner=? ORDER BY p.rowid',
   creations: 'SELECT caption,cells,created,alias,vote FROM artifacts WHERE owner=? ORDER BY rowid',
   home: 'SELECT title,theme,visible,updated FROM houses WHERE owner=?',
   interests: 'SELECT mode,alias,interests,hours,pace FROM meet_profiles WHERE person=?',
@@ -51,6 +52,7 @@ export function retireRoom(db, me) {
     'DELETE FROM wall_cups WHERE cupId IN (SELECT id FROM cups WHERE owner=?)',
     "UPDATE cups SET active=0, mode=0,alias='',bio='',story='' WHERE owner=?",
     "UPDATE gifts SET status='closed',code=NULL WHERE cupId IN (SELECT id FROM cups WHERE owner=?) AND status='pending'",
+    'DELETE FROM place_decor WHERE place IN (SELECT id FROM places WHERE owner=?)',
     'UPDATE places SET archived=1 WHERE owner=?',
     'DELETE FROM artifacts WHERE owner=?',
     'DELETE FROM trails WHERE owner=?',

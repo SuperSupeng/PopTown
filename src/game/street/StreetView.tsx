@@ -1,3 +1,7 @@
+import { hasInterior } from './interior/layout'
+import IndoorVisit from './IndoorVisit'
+import { districtEdition, saveEdition, type Edition } from './streetDetail'
+import { StreetSettings, useEnvironment } from './StreetSettings'
 import ResidentPrompt from './ResidentPrompt'
 import type { ResidentPage } from '../../components/WelcomeModal'
 import type { BoardPlan } from '../boardPlans'
@@ -138,6 +142,12 @@ export default function StreetView({
   })
   const [area, setArea] = useState<Zone>(landing ? areaOf(landing) : entry ? areaOf(entry) : 'bay')
   const [life] = useState(() => (town ? new TownLife() : undefined))
+  const [editions, setEditions] = useState<Partial<Record<Zone, Edition>>>({})
+  const classic = town && (editions[area] ?? districtEdition(area, space)) === 'classic'
+  const [inside, setInside] = useState<Destination>()
+  const [placeId, setPlaceId] = useState<string>()
+  const environment = useEnvironment()
+  useEffect(() => life?.connectTown(space, me.id), [life, me.id])
   const map = town ? districts[area] : courtyard
   const [mode, setMode] = useState<EyeMode>('map')
   const cameraPreference = useRef({ enabled: false, notify: setMode })
@@ -167,11 +177,33 @@ export default function StreetView({
     window.addEventListener('town:cup-presence', change)
     return () => window.removeEventListener('town:cup-presence', change)
   }, [town])
+  useEffect(() => {
+    if (!town) return
+    const walkIn = (event: Event) => {
+      const { id, site } = (event as CustomEvent).detail ?? {}
+      if (!isSite(site) || typeof id !== 'string' || !id) return
+      const zone = areaOf(site)
+      if ((editions[zone] ?? districtEdition(zone, space)) === 'classic') {
+        travel(site, () =>
+          window.dispatchEvent(new CustomEvent('town:living', { detail: { tab: 'street', id } })),
+        )
+        return
+      }
+      travel(site, () => {
+        setPlaceId(id)
+        setInside(site)
+      })
+    }
+    window.addEventListener('town:enter-shop', walkIn)
+    return () => window.removeEventListener('town:enter-shop', walkIn)
+  }, [town, area, editions])
   const pending = useRef<string | undefined>(entry)
   const autoTour = useRef(new URLSearchParams(window.location.search).get('tour') === '1')
   function jump(zone: Zone, key?: string, arrived?: () => void, from?: Zone) {
     setMenu(false)
     setPanel(undefined)
+    setInside(undefined)
+    setPlaceId(undefined)
     arrivalAction.current = arrived
     if (area === zone) {
       if (key) visit(key, arrived)
@@ -231,8 +263,22 @@ export default function StreetView({
     if (stop.spot) return TOWN_SPOTS[stop.spot].title[lang]
     return stop.name?.[lang] ?? key
   }
+  function activate(key: string) {
+    const stop = map.stops[key]
+    if (town && key in rooms) return setPanel(key as RoomKey)
+    if (town && isSite(key) && (stop.shop || stop.spot || key === 'hall')) setShop(key)
+    if (stop.shop) onShop(stop.shop)
+    else if (stop.spot) onSpot(stop.spot)
+    else if (key === 'hall') onHall()
+    else if (town) window.dispatchEvent(new CustomEvent('town:trail', { detail: key }))
+  }
+  const blocked = modalOpen || menu || !!panel || trailOpen || livingOpen
   const state: StreetState = {
-    paused: modalOpen || menu || !!panel || trailOpen || livingOpen,
+    paused: blocked || !!inside,
+    suspended: !!inside,
+    climate: town && !classic ? environment.climate : undefined,
+    sound: town ? environment.sound : undefined,
+    classic,
     me,
     timeOfDay,
     setTime,
@@ -247,26 +293,37 @@ export default function StreetView({
       const stop = map.stops[key]
       if (stop.to) return jump(stop.to, undefined, undefined, area)
       if (town) stamp(key)
-      if (town && key in rooms) return setPanel(key as RoomKey)
-      if (town && isSite(key) && (stop.shop || stop.spot || key === 'hall')) setShop(key)
-      if (stop.shop) onShop(stop.shop)
-      else if (stop.spot) onSpot(stop.spot)
-      else if (key === 'hall') onHall()
-      else if (town) window.dispatchEvent(new CustomEvent('town:trail', { detail: key }))
+      if (town && !classic && hasInterior(key)) {
+        setPlaceId(undefined)
+        return setInside(key)
+      }
+      activate(key)
     },
+  }
+  const resume = useRef<ReturnType<ReturnType<typeof mountStreet>['position']> | undefined>(undefined)
+  function switchEdition() {
+    const edition = classic ? 'current' : 'classic'
+    resume.current = controller.current?.position()
+    setHint(undefined)
+    setMenu(false)
+    setStatus('loading')
+    setEditions((previous) => ({ ...previous, [area]: edition }))
+    saveEdition(area, space, edition)
   }
   const latest = useRef(state)
   useLayoutEffect(() => {
     latest.current = state
   })
   useEffect(() => {
-    const key = spawn.current
+    const restore = resume.current
+    const key = restore ? undefined : spawn.current
     const loaded = (next: 'ready' | 'failed') => {
       setStatus(next)
       if (next === 'ready' && key) stamp(key)
     }
     const from = previousArea.current
-    const arrival = key ? map.stops[key] : from && map.area ? entrance(map.area, from) : map.arrival
+    const arrival =
+      restore ?? (key ? map.stops[key] : from && map.area ? entrance(map.area, from) : map.arrival)
     const scene = mountStreet(
       { ...map, arrival },
       canvas.current!,
@@ -275,13 +332,26 @@ export default function StreetView({
       setHint,
       loaded,
       town ? cameraPreference.current : undefined,
-      from && map.area ? (arrival.y < 450 ? 'down' : 'up') : undefined,
+      restore?.facing ?? (from && map.area ? (arrival.y < 450 ? 'down' : 'up') : undefined),
     )
     controller.current = scene
-    if (pending.current) scene.visit(pending.current, arrivalAction.current)
-    else if (autoTour.current) scene.startTour()
+    const destination = pending.current
+    if (!restore && destination) {
+      // Direct activity links keep opening the requested workshop.
+      scene.visit(
+        destination,
+        arrivalAction.current ??
+          (destination === entry
+            ? () => {
+                stamp(destination)
+                activate(destination)
+              }
+            : undefined),
+      )
+    } else if (!restore && autoTour.current) scene.startTour()
+    resume.current = undefined
     return () => scene.destroy()
-  }, [map])
+  }, [map, classic])
 
   const previousVenue = useRef<Destination | undefined>(undefined)
   useEffect(() => {
@@ -316,21 +386,25 @@ export default function StreetView({
     : mode === 'loading'
       ? t(lang, '取消载入', 'Cancel loading')
       : t(lang, '第一人称', 'First person')
-  const lookHelp = t(lang, '拖动环顾，点地行走，点人物或店铺互动。', 'Drag to look, tap to walk or interact.')
+  const lookHelp = t(
+    lang,
+    '拖动环顾，点地面行走，点作品查看，点门进店。',
+    'Drag to look. Tap to walk, view an exhibit or enter a shop.',
+  )
   const instructions = eye
     ? lookHelp +
-      t(lang, '方向键转向，WASD 移动，V 返回俯视。', ' Turn with ← →, move with WASD, return with V.')
+      t(lang, '左右键转向，WASD 移动，V 返回俯视。', ' Turn with ← →, move with WASD, return with V.')
     : (town
         ? t(
             lang,
-            '点自己或按 V 进入第一人称，走到路牌切换街区。',
-            'Tap yourself or press V for first person. Walk to signs to cross districts. ',
+            '点自己或按 V 切换视角，角色会继续前往目的地。走到路牌可换街区。',
+            'Tap yourself or press V for first person. Your walk continues. Follow signs to cross districts. ',
           )
         : '') +
       t(
         lang,
-        '点击地面行走，点击店铺自动走到门口。也可以用方向键或 WASD 移动，按 E 互动。',
-        'Tap to walk or choose a shop to walk in. Move with WASD or arrows and press E to interact.',
+        '点地面行走，触屏可按住拖动。点店铺自动走到门口。也可以用方向键或 WASD 移动，按 E 互动。',
+        'Tap to walk, drag to steer on touchscreens or choose a shop. Move with WASD or arrows and press E to interact.',
       )
 
   return (
@@ -338,6 +412,9 @@ export default function StreetView({
       <main
         className={town ? 'west town' : 'west'}
         data-view={mode}
+        data-district={area}
+        data-edition={classic ? 'classic' : 'current'}
+        hidden={!!inside}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setMenu(false)
         }}
@@ -354,9 +431,16 @@ export default function StreetView({
             {status === 'loading' ? (
               name + '…'
             ) : (
-              <a href={location.href}>
-                {t(lang, '场景加载失败，点此重试', 'Could not load scene. Try again')}
-              </a>
+              <>
+                {town && !classic && (
+                  <button onClick={switchEdition}>
+                    {t(lang, '用旧版打开本区', 'Open classic district')}
+                  </button>
+                )}
+                <a href={location.href}>
+                  {t(lang, '场景加载失败，点此重试', 'Could not load scene. Try again')}
+                </a>
+              </>
             )}
           </div>
         )}
@@ -604,6 +688,14 @@ export default function StreetView({
                   )}
                 </>
               )}
+              {town && (
+                <StreetSettings
+                  environment={environment}
+                  lang={lang}
+                  classic={classic}
+                  switchEdition={switchEdition}
+                />
+              )}
               <p>{instructions}</p>
               {town && (
                 <p>
@@ -624,6 +716,24 @@ export default function StreetView({
           </button>
         )}
       </main>
+      {inside && (
+        <IndoorVisit
+          key={inside + (placeId ?? '')}
+          placeId={placeId}
+          site={inside}
+          me={me}
+          label={label(inside)}
+          lang={lang}
+          phase={timeOfDay}
+          paused={blocked}
+          onExit={() => {
+            setPlaceId(undefined)
+            setInside(undefined)
+            requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }))
+          }}
+          onUse={() => activate(inside)}
+        />
+      )}
       {life && (
         <div className="town-actions">
           <TownTrail
@@ -631,15 +741,15 @@ export default function StreetView({
             area={area}
             travel={travel}
             lang={lang}
-            hidden={menu || modalOpen || livingOpen || !!panel || status !== 'ready'}
+            hidden={!!inside || menu || modalOpen || livingOpen || !!panel || status !== 'ready'}
             onOpenChange={setTrailOpen}
             onActivity={setTrailSite}
             onPlans={setPlans}
           />
           <TownLiving
-            {...{ life, area, lang }}
+            {...{ life, area, lang, classic }}
             onOpenChange={setLivingOpen}
-            hidden={menu || modalOpen || trailOpen || !!panel || status !== 'ready'}
+            hidden={!!inside || menu || modalOpen || trailOpen || !!panel || status !== 'ready'}
           />
         </div>
       )}
@@ -648,8 +758,8 @@ export default function StreetView({
           {...{ me, life, lang, panel, setPanel, area, jump, travel, onAgent }}
           peer={peer}
           plans={plans}
-          presence={venue || (modalOpen ? shop : undefined)}
-          hidden={menu || modalOpen || livingOpen || trailOpen || status !== 'ready'}
+          presence={venue || inside || (modalOpen ? shop : undefined)}
+          hidden={!!inside || menu || modalOpen || livingOpen || trailOpen || status !== 'ready'}
         />
       )}
     </>

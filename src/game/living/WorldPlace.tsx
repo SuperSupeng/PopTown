@@ -1,3 +1,4 @@
+import { DecorEditor } from './DecorEditor'
 import { markShared } from '../residentCare'
 import { isDiscoverable } from '../../../shared/places.mjs'
 import { useState, useEffect, useRef } from 'react'
@@ -32,7 +33,7 @@ export function Copy({ url, children }: { url: string; children: string }) {
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(url)
-      markShared()
+            markShared()
             set('✓')
             setTimeout(() => set(''), 2000)
           } catch {
@@ -96,6 +97,7 @@ function Admin({ p, lang, send, busy }: { p: PlaceDetail; lang: Lang; send: Send
                     ? '先留一件自己的作品，给下一位做个示范吧。'
                     : 'Try starting with your own example.'}
             </p>
+            {!p.archived && <DecorEditor key={p.id} {...{ p, lang, send, busy }} />}
             <Schedule rule={rule} change={set} lang={lang} />
             <div className="lv-line">
               <button
@@ -350,6 +352,20 @@ export function WorldPlace({
         <strong>{rule.title}</strong>
         <p>{rule.prompt}</p>
       </div>
+      {p.open && (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            leave()
+            window.dispatchEvent(
+              new CustomEvent('town:enter-shop', { detail: { site: p.rule.site, id: p.id } }),
+            )
+          }}
+        >
+          {zh ? '走进这家店' : 'Walk into this shop'}
+        </button>
+      )}
       <small>{gameHint[rule.game][i]}</small>
       {p.round && <Round key={p.round.id} {...{ p, lang, busy, send }} />}
       {(p.waiting || p.ticket) && (

@@ -1,33 +1,25 @@
+import { seasonalMap } from './street/climate'
 import { weather, air } from './street/streetWeather'
-import { StreetCrowd } from './street/streetCrowd'
+import { siteWindows, siteLights } from '../packs/siteLayout'
+import type { StreetFrame } from './street/streetFrame'
+import { townLayers } from './street/townLayers'
 import { drawFrog } from './street/streetSurprises'
 import { getCupArt } from './keepsakes'
 import type { TimeOfDay } from '../../shared/street'
 import { TOWN_SIZE } from '../packs/harbor-town'
-import { distance, type Point } from '../packs/walk-map'
-import { exits, paths, trailSign, zoneNames, type Zone } from '../packs/districts'
-import { residentScale, walkerHeight } from './street/walkCycle'
-import { walkingResident } from './street/residentWalk'
+import type { Point } from '../packs/walk-map'
+import { exits, trailSign, zoneNames, type Zone } from '../packs/districts'
+import { idleResident } from './street/residentIdle'
+import { residentScale, walkerHeight, walkOctant } from './street/walkCycle'
+import { residentFeet, walkingResident } from './street/residentWalk'
 import { seated, type Resident, type Neighbor } from './townLife'
-import {
-  drawPlayer,
-  foreground,
-  glimmer,
-  picture,
-  type Context,
-  type StreetPainter,
-} from './street/streetActors'
+import { drawPlayer, glimmer, picture, type Context, type StreetPainter } from './street/streetActors'
 
 const { width, height } = TOWN_SIZE
 
 // Render the color grade once per lighting change. The window cutouts
 // restore original details beneath the pools of warm lamplight.
-const windows = new Path2D(
-  'M834 125h34v35h-34z M711 248h33v34h-33z M966 248h27v33h-27z ' +
-    'M161 301h65v26h-65z M472 330h73v23h-73z M107 550h45v26h-45z M1261 312h32v28h-32z ' +
-    'M1441 302h26v41h-26z M1531 551h19v34h-19z M1544 671h57v24h-57z M1157 536h35v36h-35z',
-)
-function litTown(scene: HTMLImageElement, phase: TimeOfDay, area: Zone): CanvasImageSource {
+function litTown(scene: CanvasImageSource, phase: TimeOfDay, area: Zone): CanvasImageSource {
   if (phase === 'day') return scene
   const layer = document.createElement('canvas')
   layer.width = width
@@ -44,27 +36,21 @@ function litTown(scene: HTMLImageElement, phase: TimeOfDay, area: Zone): CanvasI
   ctx.globalCompositeOperation = 'source-over'
   ctx.fillStyle = night ? '#20246342' : '#ff73251a'
   ctx.fillRect(0, 0, width, height)
-  if (area === 'bay') {
+  const boxes = siteWindows(area)
+  if (boxes.length) {
+    const windows = new Path2D()
+    for (const box of boxes) windows.rect(...box)
     ctx.save()
     ctx.clip(windows)
     ctx.drawImage(scene, 0, 0)
     ctx.restore()
   }
   ctx.globalCompositeOperation = 'screen'
-  // prettier-ignore
-  const lights = area==='commons'
-    ? [[394,222,240,147],[1313,242,194,115],[457,689,184,104],[1232,686,229,122],[606,676,61],[836,97,75]]
-    :area==='valley'
-      ? [[837,220,192,104],[854,503,68],[1445,323,144,90],[135,418,114],[808,783,122]]
-      :[[192,307,116,86],[523,323,96],[122,557,70],[436,561,66],[851,139,66],[837,287,171,88],
-        [1279,333,89],[1428,304,68],[1187,536,91],[1493,542,112],[838,495,74],[1581,684,110],
-        [724,708,74],[931,708,74],[181,814,113],[1453,107,156,91],[660,428,66],[1368,258,55]]
-  for (const [x, y, r, h] of lights) {
+  for (const [x, y, r, h, color = '#ffac3c'] of siteLights(area)) {
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(1, h ? h / r : 1)
     const light = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
-    const color = y === 495 ? '#44d9ff' : x === 1493 ? '#ff75cf' : '#ffac3c'
     light.addColorStop(0, color + (h || !night ? '80' : 'de'))
     light.addColorStop(0.5, color + '36')
     light.addColorStop(1, color + '00')
@@ -75,14 +61,6 @@ function litTown(scene: HTMLImageElement, phase: TimeOfDay, area: Zone): CanvasI
   return layer
 }
 
-const feet = {
-  trades: [273, 548, 826, 1100, 1373],
-  shore: [259, 534, 808, 1083, 1367],
-  garden: [271, 547, 821, 1100, 1372],
-  stage: [257, 536, 811, 1079, 1354],
-  residents: [244, 500, 757, 1014, 1267, 1521],
-}
-
 export function resident(
   ctx: Context,
   sheet: HTMLImageElement,
@@ -91,13 +69,9 @@ export function resident(
   facing = p.facing,
   scale = residentScale(p.y),
 ) {
-  const classic = p.sheet === 'residents'
-  const walking = p.route.length > 0
-  const frame = seated(p) ? 3 : 0
-  const foot = feet[p.sheet][p.row]
-  const cx = classic ? 163 : frame === 3 ? 948 : 157
-  const bob = 0.5 + 0.5 * Math.sin(t * 3 + p.id)
-  const flip = walking ? facing === 'left' : p.flip
+  const walking = p.route.length > 0 && !p.chatting
+  const foot = residentFeet(p)
+  const flip = walking ? walkOctant(p, facing) > 4 : p.flip
   ctx.save()
   ctx.translate(p.x, p.y)
   ctx.scale(flip ? -scale : scale, scale)
@@ -106,43 +80,32 @@ export function resident(
   ctx.ellipse(-2, -2, 17, 4, 0, 0, Math.PI * 2)
   ctx.fill()
   if (walking) walkingResident(ctx, p, facing, sheet, readySheet('walk-north'), foot, scale)
-  else if (classic) ctx.drawImage(sheet, cx - 96, foot - 243, 192, 249, -24, -61 - bob, 48, 62)
-  else ctx.drawImage(sheet, cx - 131, foot - 252, 262, 259, -33, -63 - bob, 66, 65)
-  // Visitors carry the objects they are using at the counter.
-  if (!p.route.length && !seated(p)) {
-    const y = -20 - bob
-    if (p.goal === 'coffee' || p.goal === 'tea') {
-      ctx.fillStyle = '#733842'
-      ctx.fillRect(5, y, 12, 11)
-      ctx.fillStyle = '#fff2c9'
-      ctx.fillRect(5, y - 2, 12, 4)
-      ctx.fillRect(7, y + 2, 8, 7)
-      ctx.globalAlpha *= 0.7
-      ctx.fillRect(10 + Math.round(Math.sin(t * 3)), y - 7 - (Math.floor(t * 6) % 6), 2, 4)
-    } else if (p.goal === 'library') {
-      ctx.fillStyle = '#782c36'
-      ctx.fillRect(0, y - 1, 20, 14)
-      ctx.fillStyle = '#fff6cd'
-      ctx.fillRect(1, y, 8, 10)
-      ctx.fillRect(11, y, 8, 10)
-    } else if (p.goal === 'vinyl') {
-      ctx.fillStyle = '#3b253d'
-      ctx.beginPath()
-      ctx.arc(12, y + 4, 9, 0, 2 * Math.PI)
-      ctx.fill()
-      ctx.fillStyle = '#ff9273'
-      ctx.fillRect(10, y + 2, 4, 4)
-    } else if (['gacha', 'beads', 'photo', 'clay'].includes(p.goal)) {
-      ctx.fillStyle = '#733842'
-      ctx.fillRect(8, y + 4, 10, 7)
-      ctx.fillStyle = '#ffc271'
-      ctx.fillRect(10, y + 6, 6, 6)
-      ctx.fillRect(6, y + 9, 14, 14)
-      ctx.fillStyle = '#d55d55'
-      ctx.fillRect(11, y + 13, 4, 4)
-    }
-  }
+  else if (p.indoor && facing === 'up' && readySheet('walk-north')) {
+    const sx = (p.id % 5) * 216 + 108
+    const sy = Math.floor(p.id / 5) * 212 + 204
+    const bob = 0.5 * Math.sin(t * 2.45 + p.id)
+    ctx.drawImage(
+      readySheet('walk-north')!,
+      sx - 98,
+      sy - 202,
+      196,
+      207,
+      -29.4,
+      -60.6 - bob,
+      58.8,
+      62.1 + bob,
+    )
+  } else
+    idleResident(ctx, sheet, p, t, foot, seated(p), cast.complete && cast.naturalWidth ? cast : undefined)
   ctx.restore()
+}
+
+export function peerLabel(p: StreetFrame['peers'][number]) {
+  const agent = p.actor
+  const line =
+    agent?.bubbleText && (agent.bubbleUntil ?? 0) > Date.now() ? agent.bubbleText.slice(0, 26) : null
+  const name = (agent ? '✦ ' : p.end > Date.now() ? '◷ ' : '') + p.name
+  return (line ?? name) + (p.grouped ? ' +' + p.grouped : '')
 }
 
 type Occupied = { left: number; right: number; top: number; bottom: number }
@@ -177,21 +140,6 @@ function bubble(ctx: Context, p: Point, line: string, occupied: Occupied[], peer
   return true
 }
 
-// Foreground silhouettes are drawn again only when a walker passes behind.
-const arch = new Path2D(
-  'M716 674L741 652L766 656L824 652L898 658L939 664L941 725L921 724L920 809H884V715L866 695L833 710L775 695L762 709V809H735V722L708 719Z',
-)
-const cherry = new Path2D(
-  'M121 466L159 422L217 395L269 389L322 400L375 421L423 469L397 503L356 517L315 513L282 538L261 573L232 584L255 524L209 509L180 512Z',
-)
-const oak = new Path2D(
-  'M802 332L847 277L839 248L883 190L929 196L970 153L1027 174L1068 210L1113 279L1167 296L1193 354L1125 377L1070 364L1000 373L992 427L954 441L959 366L900 375L864 355Z',
-)
-const sign = new Path2D('M957 412L967 398L1057 405L1061 418L1053 500L956 492Z')
-const lantern = new Path2D(
-  'M633 536V395L618 379L635 374L639 363L650 374L672 380L669 424L659 433L649 396L647 535Z',
-)
-
 // Wait for the scene and player only. Resident sheets load on their first
 // appearance and a broken optional sprite cannot block entry to town.
 type Sheet = Resident['sheet'] | 'walk-north'
@@ -201,22 +149,24 @@ export function readySheet(key: Sheet) {
   return sheet.complete && sheet.naturalWidth ? sheet : undefined
 }
 export const cast = picture('/assets/west/cast.webp')
-export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter> {
-  const crowd = new StreetCrowd(paths[area])
-  const followers = new Map<string, Point>()
-  let lastFrame = 0
-  const scene = picture('/assets/town/' + area + '-walk.webp')
-  await Promise.all([scene, cast].map((img) => img.decode()))
+export async function loadTownPainter(area: Zone = 'bay', classic = false): Promise<StreetPainter> {
+  const source = picture('/assets/town/' + area + '-walk.webp')
+  await Promise.all([source, cast].map((img) => img.decode()))
+  const { scene, occlude } = await townLayers(area, source, classic)
+  const seasonal = seasonalMap(scene)
+  let base = scene
   readySheet('walk-north')
   let lighting: TimeOfDay = 'day',
     layer: CanvasImageSource = scene
   let previous: CanvasImageSource | undefined,
     fadeStart = 0
-  return (ctx, me, player, time, phase, target, life) => {
-    if (lighting !== phase) {
-      previous = time > 0 ? layer : undefined
+  return (ctx, me, player, time, phase, target, life, frame) => {
+    const next = seasonal(frame?.climate?.season)
+    if (lighting !== phase || next !== base) {
+      previous = time > 0 && frame?.sequence !== 1 ? layer : undefined
       fadeStart = time
-      layer = litTown(scene, phase, area)
+      base = next
+      layer = litTown(base, phase, area)
       lighting = phase
     }
     ctx.drawImage(layer, 0, 0, width, height)
@@ -225,15 +175,9 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       ctx.drawImage(previous, 0, 0)
       ctx.globalAlpha = 1
     } else previous = undefined
-    const people = life?.residents.filter((p) => p.area === area) ?? []
-    const peers = crowd.frame(
-      [...(life?.neighbors ?? []), ...(life?.agents ?? []), ...(life?.scout ? [life.scout] : [])].filter(
-        (p) => p.area === area,
-      ),
-      player,
-      performance.now(),
-    )
-    weather(ctx, area, time, phase)
+    const people = frame?.residents ?? []
+    const peers = frame?.peers ?? []
+    weather(ctx, area, time, phase, frame?.climate)
     life?.surprises.paint(ctx)
     for (const [key, point] of Object.entries(exits[area])) {
       const x = point.x,
@@ -276,11 +220,10 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       ctx.lineWidth = 2.5
       ctx.stroke()
     }
-    const dt = Math.max(0, time - lastFrame)
-    lastFrame = time
-    const owners = new Set<string>()
     const actors = [...people, ...peers, player].sort((a, b) => a.y - b.y)
+    const coverUntil = occlude(ctx, layer, actors, player)
     for (const p of actors) {
+      coverUntil(p.y)
       ctx.save()
       if (p !== player && p.y >= player.y) {
         const separation = Math.hypot((p.x - player.x) / 42, (p.y - player.y) / 60)
@@ -292,19 +235,10 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       } else {
         const peer = p === player ? undefined : (p as Neighbor)
         const extra = peer ?? life?.extras
-        if (extra?.pet && (peer || !life?.scout)) {
-          const id = peer?.id ?? 'self'
-          owners.add(id)
-          const side = p.facing === 'left' ? 1 : -1
-          const target = { x: p.x + side * 38, y: p.y + 10 }
-          const old = followers.get(id) ?? target
-          const d = distance(target, old)
-          const alpha = d > 165 || dt === 0 ? 1 : 1 - Math.exp(-dt * 6.3)
-          old.x += (target.x - old.x) * alpha
-          old.y += (target.y - old.y) * alpha
-          followers.set(id, old)
+        const pet = frame?.pets.get(peer?.id ?? 'self')
+        if (extra?.pet && pet) {
           ctx.save()
-          drawPet(ctx, old, extra.pet, time, d > 3)
+          drawPet(ctx, pet, extra.pet, time, pet.moving)
           ctx.restore()
         }
         ctx.translate(p.x, p.y)
@@ -325,7 +259,7 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
           drawPlayer(
             ctx,
             { cast },
-            { ...p, x: 0, y: 0 },
+            { ...p, x: 0, y: 0, idleTime: time },
             peer?.actor ?? (cup ? { ...person, equippedHandheld: undefined } : person),
           )
         if (cup)
@@ -333,18 +267,8 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
       }
       ctx.restore()
     }
-    const behind = (x: number, y: number, w: number, h: number, path: Path2D) => {
-      const overlaps = (p: Point) => Math.abs(p.x - x) < w && p.y > y - h && p.y < y
-      if (actors.some(overlaps)) foreground(ctx, layer, path, overlaps(player) ? 0.45 : 1)
-    }
-    if (area === 'bay') {
-      behind(828, 806, 129, 168, arch)
-      behind(270, 577, 154, 176, cherry)
-      behind(1010, 498, 64, 97, sign)
-      behind(643, 535, 28, 151, lantern)
-    } else if (area === 'commons') behind(982, 437, 188, 264, oak)
-    air(ctx, area, time, phase)
-    for (const id of followers.keys()) if (!owners.has(id)) followers.delete(id)
+    coverUntil(Infinity)
+    air(ctx, area, time, phase, frame?.climate)
     // Keep nameplates clear of faces and prioritize the local prompt.
     const occupied = actors.map((p) => ({
       left: p.x - 17,
@@ -373,12 +297,8 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
     for (const p of people)
       if (p.talk > 0 && p.talk <= 2.5 && p.line && readySheet(p.sheet)) bubble(ctx, p, p.line, occupied)
     for (const p of peers) {
-      const agent = p.actor
-      const line =
-        agent?.bubbleText && (agent.bubbleUntil ?? 0) > Date.now() ? agent.bubbleText.slice(0, 26) : null
-      const name = (agent ? '✦ ' : p.end > Date.now() ? '◷ ' : '') + p.name
       const count = p.grouped ? '+' + p.grouped : ''
-      const shown = bubble(ctx, p, (line ?? name) + (count ? ' ' + count : ''), occupied, true)
+      const shown = bubble(ctx, p, peerLabel(p), occupied, true)
       // The count stays visible even when a full name would cover a face.
       if (!shown && count) {
         ctx.save()
@@ -399,7 +319,7 @@ export async function loadTownPainter(area: Zone = 'bay'): Promise<StreetPainter
 }
 
 const petImages = new Map<string, HTMLCanvasElement>()
-function drawPet(ctx: Context, at: Point, grid: string[], time: number, moving: boolean) {
+export function drawPet(ctx: Context, at: Point, grid: string[], time: number, moving: boolean) {
   const x = Math.round(at.x),
     y = Math.round(at.y)
   const hop = Math.round(Math.abs(Math.sin(time * (moving ? 10 : 2.5))) * (moving ? 8 : 2))

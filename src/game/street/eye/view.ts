@@ -1,7 +1,7 @@
-import type { Zone } from '../../../packs/districts'
+import { areaSites, type Zone } from '../../../packs/districts'
 import type { Point } from '../../../packs/walk-map'
 import type { Player } from '../streetActors'
-import { direction, heading, lens, strideVector, turnTowards } from './projection'
+import { heading, lens, strideVector, turnTowards } from './projection'
 import type { Scene } from './scene'
 
 export type EyeMode = 'map' | 'loading' | 'eye' | 'error'
@@ -18,6 +18,9 @@ export function viewpoint(
 ) {
   let scene: Scene | undefined
   let bearing: number | undefined
+  let lastExit: Pick<Player, 'x' | 'y' | 'facing'> | undefined
+  let tracking = true
+  let destinationYaw: number | undefined
   let pending: Promise<Scene> | undefined
   let current: EyeMode = 'map'
   let version = 0,
@@ -43,38 +46,46 @@ export function viewpoint(
     drag = undefined
     pref.enabled = on
     if (!on) {
-      if (current === 'eye') transition(false)
+      destinationYaw = undefined
+      if (current === 'eye') {
+        lastExit = { x: player.x, y: player.y, facing: player.facing }
+        transition(false)
+      }
       notify('map')
       canvas.style.cursor = ''
       return
     }
     if (!scene) {
       notify('loading')
+      const loading = (pending ??= import('./scene').then(({ loadScene }) => loadScene(area)))
       try {
-        pending ??= import('./scene').then(({ loadScene }) => loadScene(area))
-        const ready = await pending
+        const ready = await loading
         if (version !== request) return
         scene = ready
       } catch {
+        if (pending === loading) pending = undefined
         if (version !== request) return
-        pending = undefined
+        destinationYaw = undefined
         pref.enabled = false
         notify('error')
         return
       }
     }
-    if (direction(yaw) !== player.facing) yaw = heading(player.facing)
-    tilt = 0
+    // Keep a glance across a quick toggle. Walking on the map starts the
+    // next street view in the new direction of travel.
+    if (
+      !lastExit ||
+      player.x !== lastExit.x ||
+      player.y !== lastExit.y ||
+      player.facing !== lastExit.facing
+    ) {
+      yaw = heading(player.facing)
+      tilt = 0
+      tracking = true
+    }
+    bearing = undefined
     transition(true)
     notify('eye')
-  }
-  function look(angle: number) {
-    yaw = angle
-    player.facing = direction(yaw)
-    if (bearing !== yaw) {
-      pin.style.setProperty('--yaw', yaw + 'rad')
-      bearing = yaw
-    }
   }
   function pointerDown(e: PointerEvent) {
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, tilt, moved: false }
@@ -86,8 +97,10 @@ export function viewpoint(
       dy = e.clientY - drag.y
     if (!drag.moved && Math.hypot(dx, dy) < 6) return
     drag.moved = true
-    look(drag.yaw - (dx * 3.1) / Math.max(280, canvas.clientWidth))
-    tilt = clamp(drag.tilt + dy / canvas.clientHeight, -0.3, 0.26)
+    tracking = false
+    destinationYaw = undefined
+    yaw = drag.yaw - (dx * 3.1) / Math.max(280, canvas.clientWidth)
+    tilt = clamp(drag.tilt + dy / Math.max(1, canvas.clientHeight), -0.3, 0.26)
   }
   function pointerUp(e: PointerEvent) {
     if (drag?.id !== e.pointerId) return
@@ -102,10 +115,30 @@ export function viewpoint(
     })
   }
   function blend(c: CanvasRenderingContext2D, dt: number) {
+    // The arrival panel may pause walking. Finish the turn behind the panel
+    // using camera time so it does not restart when the player closes it.
+    if (destinationYaw !== undefined && current === 'eye' && tracking && !drag) {
+      const alpha = reduced.matches ? 1 : 1 - Math.exp(-10 * dt)
+      yaw = turnTowards(yaw, destinationYaw, alpha)
+      tilt *= 1 - alpha
+      const end = turnTowards(yaw, destinationYaw, 1)
+      if (Math.abs(yaw - end) + Math.abs(tilt) < 0.0005) {
+        yaw = end
+        tilt = 0
+        destinationYaw = undefined
+      }
+    }
     if (!fade) return
     fade.progress += dt / 0.46
     const u = fade.progress
-    if (u >= 1 || reduced.matches) {
+    // A phone can rotate during the crossfade. Never stretch the old view
+    // onto the new aspect ratio, even for the last few frames.
+    if (
+      u >= 1 ||
+      reduced.matches ||
+      fade.frame.width !== canvas.width ||
+      fade.frame.height !== canvas.height
+    ) {
       fade = undefined
       return
     }
@@ -120,6 +153,9 @@ export function viewpoint(
     c.restore()
   }
   return {
+    get yaw() {
+      return yaw
+    },
     get active() {
       return current === 'eye'
     },
@@ -141,6 +177,8 @@ export function viewpoint(
     },
     dispose() {
       ++version
+      current = 'map'
+      destinationYaw = undefined
       fade = undefined
       scene = undefined
       pending = undefined
@@ -151,17 +189,35 @@ export function viewpoint(
     pointerUp,
     blend,
     view() {
-      look(yaw)
+      if (bearing !== yaw) {
+        pin.style.setProperty('--yaw', yaw + 'rad')
+        bearing = yaw
+      }
       const descent = fade?.into ? (1 - fade.progress) ** 3 : 0
       return lens(player, yaw, tilt - descent * 0.14, canvas.width, canvas.height, 43 + descent * 64)
     },
     move(x: number, y: number, turn: number, dt: number) {
-      if (turn) look(yaw + turn * dt * 2.05)
+      if (x || y || turn) destinationYaw = undefined
+      if (turn) {
+        tracking = false
+        yaw += turn * dt * 2.05
+      }
       return strideVector(x, y, yaw)
     },
+    track() {
+      destinationYaw = undefined
+      tracking = true
+    },
+    focus(key: string) {
+      if (!pref.enabled || !tracking || drag?.moved) return
+      const model = areaSites[area].find((site) => site.key === key)?.model
+      if (model?.thickness && player.y > model.y) {
+        destinationYaw = Math.atan2(model.x - player.x, player.y - model.y)
+      }
+    },
     follow(d: Point, dt: number) {
-      if (!drag?.moved)
-        look(turnTowards(yaw, Math.atan2(d.x, -d.y), reduced.matches ? 1 : 1 - Math.exp(-9 * dt)))
+      if (tracking && !drag && (d.x || d.y))
+        yaw = turnTowards(yaw, Math.atan2(d.x, -d.y), reduced.matches ? 1 : 1 - Math.exp(-9 * dt))
     },
   }
 }

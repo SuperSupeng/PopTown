@@ -1,70 +1,104 @@
 import type { TimeOfDay, TownActor } from '../../../../shared/street'
-import { allStops, paths, zoneNames, type Zone } from '../../../packs/districts'
+import { displayAnchor, zoneNames, type Zone } from '../../../packs/districts'
 import type { Point } from '../../../packs/walk-map'
-import { resident, readySheet, cast } from '../../townArt'
-import type { TownLife, Resident } from '../../townLife'
+import { getCupArt } from '../../keepsakes'
+import { drawPet, resident, readySheet, cast, peerLabel } from '../../townArt'
+import type { TownLife } from '../../townLife'
 import { drawPlayer, picture, type Context } from '../streetActors'
-import { StreetCrowd } from '../streetCrowd'
-import { drawDisplays } from '../streetShowcase'
-import { bunting, detail, glow, grade } from './details'
+import { seasonalColor, type Season } from '../climate'
+import { liteDistrict } from '../streetDetail'
+import { atmosphere } from '../streetWeather'
+import type { StreetFrame } from '../streetFrame'
+import { drawDisplays, type Display } from '../streetShowcase'
+import { relativeMotion, residentScale, walkerHeight } from '../walkCycle'
+import { bunting, detail, glow, grade, heldCup, stars, eyeLighting } from './details'
+import { facade } from './facades'
+import { gateArt } from './gate'
 import { scenery, frames, type Frame, type Model } from './layout'
-import { project, unproject, wallSlices, relativeFacing, type Lens } from './projection'
+import { nearShops } from './nearShops'
+import { billboard, project, unproject, wallSlices, scaleAt, relativeFacing, type Lens } from './projection'
 import { landscape, surface } from './terrain'
+import { cutout, frontmost, visibleTags, type NameTag, type Face, type Hit, type Texture } from './visibility'
+import { shopWindows } from './window'
 
-type Hit =
-  | { peer: string }
-  | { stop: string }
-  | { resident: Resident }
-  | { display: Point }
-  | { soap: Point }
-  | { ground: Point }
-type Action = { left: number; right: number; top: number; bottom: number; hit: Hit }
-type Draw = { depth: number; paint: () => void }
+export type { Hit } from './visibility'
+type Draw = { depth: number; paint: () => void } | (Face & { texture: Texture })
+
 async function texture(name: string) {
   const img = picture('/assets/town/eye-' + name + '.webp')
   await img.decode()
   return img
 }
-// Bake the plaster, slate, trim and shade once. A steeply angled side can
-// need hundreds of columns, but each should only need a single draw call.
-function sideTexture(bay: HTMLImageElement) {
-  const c = surface(384, 384)
-  const [, x, y, w, h] = frames.rear
-  c.scale(384, 384)
-  c.fillStyle = '#614331'
-  c.fillRect(0, 0.28, 1, 0.71)
-  c.drawImage(bay, x + w * 0.115, y + h * 0.34, w * 0.77, h * 0.66, 0, 0.34, 1, 0.66)
-  c.fillStyle = '#3823394f'
-  c.fillRect(0, 0.3, 1, 0.69)
-  c.drawImage(bay, 924, 124, 216, 59, 0, 0.09, 1, 0.215)
-  c.fillStyle = '#452737'
-  c.fillRect(0, 0.27, 1, 0.084)
-  c.fillStyle = '#976344'
-  c.fillRect(0, 0.284, 1, 0.026)
-  c.fillStyle = '#553228'
-  c.fillRect(0, 0.33, 0.045, 0.65)
-  c.fillRect(0.955, 0.33, 0.045, 0.65)
-  return c.canvas
-}
 
 export type Scene = Awaited<ReturnType<typeof loadScene>>
 export async function loadScene(area: Zone) {
-  const [sky, ground, bay, hills, garden, river, square] = await Promise.all(
-    ['sky', 'ground', 'bay', 'hills', 'garden', 'river', ...(area === 'bay' ? ['square'] : [])].map(texture),
-  )
-  const images = { bay, hills, garden, river, square }
-  const side = sideTexture(bay)
   const objects = scenery(area)
-  const backdrop = landscape(area, ground, sky, objects)
-  const crowd = new StreetCrowd(paths[area])
-  const actions: Action[] = []
-  let last: Lens | undefined
-  function pick(p: Point): Hit | undefined {
-    for (let i = actions.length - 1; i >= 0; i--) {
-      const a = actions[i]
-      if (p.x >= a.left && p.x <= a.right && p.y >= a.top && p.y <= a.bottom) return a.hit
+  const [sky, ground, bay, hills, garden, river, square] = await Promise.all([
+    texture('sky'),
+    texture('ground'),
+    texture('bay'),
+    texture('hills'),
+    texture('garden'),
+    area !== 'commons' ? texture('river') : undefined,
+    area === 'bay' ? texture('square') : undefined,
+  ])
+  const lite = liteDistrict(area)
+  const images = { bay, hills, garden, river, square }
+  const foliage = new Map<Frame, Texture>()
+  let gardenSeason: Season = 'spring'
+  const textures = new Map<Frame, Texture>()
+  const fronts = nearShops(area)
+  const panes = shopWindows()
+  let gate: ReturnType<typeof gateArt> | undefined
+  const buildings = new Map<string, Model>()
+  const sides = new Map<Model, ReturnType<typeof facade>>()
+  for (const m of objects) {
+    if (m.thickness && m.stop) {
+      buildings.set(m.stop, m)
+      sides.set(m, facade(m, images))
     }
-    const ground = last && unproject(last, p)
+  }
+  const backdrop = landscape(area, ground, sky, objects)
+  const faces: Face[] = []
+  const lighting = eyeLighting()
+  let last: Lens | undefined
+
+  function region(kind: Frame, front = false) {
+    const [sheet, x, y, width, height] = frames[kind]
+    // Rasterize each plant once. A full tinted atlas is costly to sample
+    // repeatedly on software-backed canvases, particularly on phones.
+    if (gardenSeason !== 'spring' && (kind === 'oak' || kind === 'flowers' || kind === 'cherry')) {
+      let leaf = foliage.get(kind)
+      if (!leaf) {
+        const c = surface(width, height)
+        c.drawImage(garden, x, y, width, height, 0, 0, width, height)
+        const pixels = c.getImageData(0, 0, width, height)
+        seasonalColor(pixels.data, gardenSeason)
+        c.canvas.width = width
+        c.putImageData(pixels, 0, 0)
+        leaf = cutout(c.canvas, 0, 0, width, height)
+        foliage.set(kind, leaf)
+      }
+      return leaf
+    }
+    const upgrade = front ? fronts(kind) : undefined
+    const packed = images[sheet]!
+    const image = upgrade ?? packed
+    let tex = textures.get(kind)
+    if (tex?.image !== image) {
+      tex = upgrade
+        ? cutout(upgrade, 0, 0, upgrade.naturalWidth, upgrade.naturalHeight)
+        : cutout(packed, x, y, width, height)
+      textures.set(kind, tex)
+    }
+    return tex
+  }
+
+  function pick(p: Point): Hit | undefined {
+    if (!last || p.x < 0 || p.y < 0 || p.x >= last.width || p.y >= last.height) return
+    const face = frontmost(faces, p)
+    if (face) return face.hit
+    const ground = unproject(last, p)
     if (ground) return { ground }
   }
   function draw(
@@ -74,97 +108,112 @@ export async function loadScene(area: Zone) {
     phase: TimeOfDay,
     life: TownLife,
     me: TownActor,
-    target?: Point,
+    target: Point | undefined,
+    frame: StreetFrame,
   ) {
     last = v
-    actions.length = 0
+    faces.length = 0
     c.save()
     c.resetTransform()
     c.imageSmoothingEnabled = true
-    c.imageSmoothingQuality = 'medium'
-    backdrop(c, v)
+    c.imageSmoothingQuality = 'low'
+    const { climate } = frame
+    const clear = !climate || climate.weather === 'clear'
+    const season = climate?.season ?? 'spring'
+    if (gardenSeason !== season) {
+      gardenSeason = season
+      foliage.clear()
+    }
+    backdrop(c, v, season)
+    const light = lighting(phase, t)
+    if (clear && light.night) {
+      c.globalAlpha = light.night
+      stars(c, v, t)
+      c.globalAlpha = 1
+    }
+    const tags: NameTag[] = []
     const layers: Draw[] = []
     function queue(depth: number, paint: () => void) {
       layers.push({ depth, paint })
     }
-    function sprite(p: Point, w: number, h: number, paint: () => void, hit?: Hit, z = 0, fade = 0) {
-      const pt = project(v, p, z)
+    function sprite(
+      p: Point,
+      w: number,
+      h: number,
+      paint: (pt: NonNullable<ReturnType<typeof project>>) => void,
+      hit?: Hit,
+      z = 0,
+      fade = 0,
+      texture?: Texture,
+      actor = false,
+    ) {
+      const person = actor || (hit && ('resident' in hit || 'peer' in hit))
+      const limit = person ? Math.min((v.height * 0.55) / h, (v.width * 0.47) / w) : Infinity
+      const pt = billboard(v, p, z, limit)
       if (!pt || pt.depth < fade || pt.x + (pt.scale * w) / 2 < 0 || pt.x - (pt.scale * w) / 2 > v.width)
         return
-      if (hit && ('resident' in hit || 'peer' in hit)) {
-        pt.scale = Math.min(pt.scale, (v.height * 0.55) / h, (v.width * 0.47) / w)
-        pt.y = v.horizon + pt.scale * (v.eye - z)
-      }
+      if (pt.y < 0 || pt.y - h * pt.scale > v.height) return
+      const alpha = fade ? Math.min(1, (pt.depth - fade) / 16) : 1
       queue(pt.depth, () => {
         c.save()
         c.translate(pt.x, pt.y)
         c.scale(pt.scale, pt.scale)
-        if (fade) c.globalAlpha = Math.min(1, (pt.depth - fade) / 16)
-        paint()
+        if (fade) c.globalAlpha = alpha
+        paint(pt)
         c.restore()
-        if (hit)
-          actions.push({
+        if ((hit || texture || actor) && alpha > 0.32) {
+          faces.push({
+            depth: pt.depth,
             left: pt.x - pt.scale * w * 0.5,
             right: pt.x + pt.scale * w * 0.5,
             top: pt.y - h * pt.scale,
             bottom: pt.y,
+            start: 0,
+            end: 1,
+            texture,
             hit,
           })
+        }
       })
     }
-    function wall(m: Model, kind: Frame, a: Point, b: Point, h: number) {
-      const [sheet, x, y, w, height] =
-        kind === 'rear' && a.x === b.x ? (['side', 0, 0, side.width, side.height] as const) : frames[kind]
-      const source = sheet === 'side' ? side : images[sheet]
-      const slices = wallSlices(v, a, b, h)
+    function wall(
+      a: Point,
+      b: Point,
+      h: number,
+      material: Frame | Texture | (() => Texture),
+      hit?: Hit,
+      z = 0,
+      passable = false,
+    ) {
+      const slices = wallSlices(v, a, b, h + z, lite, passable)
+      if (!slices.length) return
+      // Decode high-detail art only when the facade actually enters view.
+      const texture =
+        typeof material === 'string'
+          ? region(material, true)
+          : typeof material === 'function'
+            ? material()
+            : material
       for (const { left, right, start, end, depth } of slices) {
-        const scale = v.f / depth,
-          floor = v.horizon + scale * v.eye
-        const size = h * scale
-        if (kind === 'arch' && start > 0.36 && end < 0.64 && floor - size * 0.64 < 0) continue
-        queue(depth, () => {
-          c.drawImage(
-            source,
-            x + w * start,
-            y,
-            Math.max(0.001, (end - start) * w),
-            height,
-            left,
-            floor - size,
-            right - left,
-            size,
-          )
-          if (!m.stop) return
-          // At a straight-on bearing a single strip may contain the entire
-          // gate. Only the posts and crossbeam block a tap into the plaza.
-          const hit = { stop: m.stop }
-          const topEdge = floor - size * 0.85
-          if (kind === 'arch') {
-            const edge = (fraction: number) =>
-              left + (right - left) * Math.max(0, Math.min(1, (fraction - start) / (end - start)))
-            if (start < 0.25) actions.push({ left, right: edge(0.25), top: topEdge, bottom: floor, hit })
-            if (end > 0.75) actions.push({ left: edge(0.75), right, top: topEdge, bottom: floor, hit })
-            actions.push({ left, right, top: topEdge, bottom: floor - size * 0.7, hit })
-          } else actions.push({ left, right, top: topEdge, bottom: floor, hit })
-        })
+        const scale = scaleAt(v, depth),
+          bottom = v.horizon + scale * (v.eye - z)
+        const top = bottom - h * scale
+        if (top >= v.height || bottom <= 0) continue
+        if (passable && texture.empty?.(start, end, -top / (bottom - top), (v.height - top) / (bottom - top)))
+          continue
+        layers.push({ texture, left, right, start, end, depth, top, bottom, hit })
       }
     }
     function building(m: Model) {
+      const { l, r, h, back, side } = sides.get(m)!
       const x = m.x,
         y = m.y,
-        d = m.thickness!,
-        a = x - m.w / 2,
-        b = x + m.w / 2
-      if (v.y > y) wall(m, m.kind as Frame, { x: a, y }, { x: b, y }, m.h)
-      if (v.y < y - d) wall(m, 'rear', { x: b, y: y - d }, { x: a, y: y - d }, m.h * 0.83)
-      // Front sprites include transparent gutters and overhanging roofs.
-      // Join the return wall beneath the eaves, inside the painted outline.
-      const inset = m.w * (m.kind === 'hall' ? 0.09 : 0.12)
-      const l = a + inset,
-        r = b - inset
-      const eaves = m.h * (m.kind === 'hall' ? 0.52 : 0.79)
-      if (v.x < l) wall(m, 'rear', { x: l, y: y - d }, { x: l, y }, eaves)
-      if (v.x > r) wall(m, 'rear', { x: r, y }, { x: r, y: y - d }, eaves)
+        rear = y - m.thickness!
+      const hit = { stop: m.stop! }
+      if (v.y > y) wall({ x: x - m.w / 2, y }, { x: x + m.w / 2, y }, m.h, m.kind as Frame, hit)
+      if (v.y < rear) wall({ x: r, y: rear }, { x: l, y: rear }, h, back, hit)
+      if (v.x < l) wall({ x: l, y: rear }, { x: l, y }, h, side, hit)
+      if (v.x > r) wall({ x: r, y }, { x: r, y: rear }, h, side, hit)
     }
     for (const m of objects) {
       const kind = m.kind
@@ -173,39 +222,35 @@ export async function loadScene(area: Zone) {
         continue
       }
       if (kind === 'arch') {
-        const a = { x: m.x - m.w / 2, y: m.y },
-          b = { x: m.x + m.w / 2, y: m.y }
-        wall(m, 'arch', v.y > m.y ? a : b, v.y > m.y ? b : a, m.h)
-        // Suspend the flags between the posts in world space.
-        const l = project(v, { x: m.x - 50, y: m.y }, 86),
-          r = project(v, { x: m.x + 50, y: m.y }, 86)
-        if (l && r)
-          queue((l.depth + r.depth) / 2 - 0.5, () => {
-            c.save()
-            const dx = (r.x - l.x) / 100,
-              dy = (r.y - l.y) / 100,
-              scale = (l.scale + r.scale) / 2
-            c.transform(dx, dy, 0, scale, (l.x + r.x) / 2, (l.y + r.y) / 2 + 86 * scale)
-            bunting(c, t)
-            c.restore()
-          })
+        const art = (gate ??= gateArt(m, region('arch')))
+        const hit = { stop: m.stop! }
+        const front = v.y + v.cos * v.setback >= m.y
+        const x = ((front ? 1 : -1) * m.w) / 2
+        const y = m.y + (front ? art.radius : -art.radius)
+        wall({ x: m.x - x, y }, { x: m.x + x, y }, m.h, art.face, hit, 0, true)
+        if (Math.abs(v.y + v.cos * v.setback - m.y) >= art.radius) bunting(c, v, t, m.x, y, queue)
+        const eyeX = v.x - v.sin * v.setback
+        for (const { l, r, z, h, texture } of art.posts) {
+          if (eyeX >= l && eyeX <= r) continue
+          const x = eyeX < l ? l : r
+          const d = eyeX < l ? art.radius : -art.radius
+          wall({ x, y: m.y - d }, { x, y: m.y + d }, h, texture, hit, z, true)
+        }
         continue
       }
+      const tex = kind in frames ? region(kind as Frame) : undefined
       const leaf = kind === 'flowers' || kind === 'oak' || kind === 'cherry'
       sprite(
         m,
         m.w,
         m.h,
         () => {
-          if (kind in frames) {
-            const [sheet, x, y, w, h] = frames[kind as Frame]
-            c.drawImage(images[sheet], x, y, w, h, -m.w / 2, -m.h, m.w, m.h)
-          }
+          if (tex) c.drawImage(tex.image, tex.x, tex.y, tex.width, tex.height, -m.w / 2, -m.h, m.w, m.h)
           if (kind === 'mill') {
             c.save()
             c.translate(-65, -50)
             c.rotate(t * 0.55)
-            c.drawImage(river, 22, 632, 588, 607, -52, -52, 104, 104)
+            c.drawImage(river!, 22, 632, 588, 607, -52, -52, 104, 104)
             c.restore()
           }
           detail(c, m, t, kind === 'sign' ? zoneNames[m.stop!.slice(3) as Zone][life.lang] : (m.stop ?? ''))
@@ -213,6 +258,7 @@ export async function loadScene(area: Zone) {
         m.stop ? { stop: m.stop } : undefined,
         kind === 'boat' ? Math.sin(t * 1.5 + m.x) * 2 : 0,
         leaf ? 15 : 7,
+        tex,
       )
     }
     if (target)
@@ -226,56 +272,109 @@ export async function loadScene(area: Zone) {
         c.lineWidth = 1.6
         c.stroke()
       })
-    for (const p of life.residents) {
-      if (p.area !== area) continue
+    for (const p of frame.residents) {
       const sheet = readySheet(p.sheet)
       if (sheet)
         sprite(
           p,
           35,
-          54,
+          walkerHeight(p.y) + 4,
           () => {
             c.translate(-p.x, -p.y)
-            resident(c, sheet, p, t, relativeFacing(v, p, p.facing, p.motion), 0.84)
+            resident(
+              c,
+              sheet,
+              { ...p, motion: relativeMotion(v, p, p.motion), heading8: undefined },
+              t,
+              relativeFacing(v, p, p.facing, p.motion),
+            )
           },
           { resident: p },
           0,
           14,
         )
     }
-    const guests = [...life.neighbors, ...life.agents, ...(life.scout ? [life.scout] : [])].filter(
-      (p) => p.area === area,
-    )
-    for (const p of crowd.frame(guests, v, performance.now())) {
+    function pet(id: string, grid?: string[]) {
+      const at = frame.pets.get(id)
+      if (!at || !grid) return
+      sprite(
+        at,
+        21,
+        25,
+        () => {
+          c.scale(0.56, 0.56)
+          drawPet(c, { x: 0, y: 0 }, grid, t, at.moving)
+        },
+        undefined,
+        0,
+        12,
+      )
+    }
+    if (!life.scout && life.extras.pet) pet('self', life.extras.pet)
+    for (const p of frame.peers) {
+      if (p.pet) pet(p.id, p.pet)
       sprite(
         p,
         40,
-        58,
-        () => {
-          c.scale(0.41, 0.41)
+        walkerHeight(p.y) + 8,
+        (pt) => {
+          const scale = 0.49 * residentScale(p.y)
+          c.scale(scale, scale)
+          const facing = relativeFacing(v, p, p.facing, p.motion)
+          const cup = p.cup && getCupArt(p.cup)
+          const person = p.actor ?? {
+            ...me,
+            avatar: p.avatar,
+            equippedHandheld: undefined,
+            equippedHat: undefined,
+          }
           drawPlayer(
             c,
             { cast },
-            { ...p, x: 0, y: 0, facing: relativeFacing(v, p, p.facing, p.motion) },
-            p.actor ?? { ...me, avatar: p.avatar, equippedHandheld: undefined, equippedHat: undefined },
+            {
+              ...p,
+              x: 0,
+              y: 0,
+              facing,
+              idleTime: t,
+              motion: relativeMotion(v, p, p.motion),
+              heading8: undefined,
+            },
+            cup ? { ...person, equippedHandheld: undefined } : person,
           )
-          c.font = 'bold 15px system-ui'
-          c.textAlign = 'center'
-          c.lineWidth = 3
-          c.strokeStyle = '#402d3b'
-          c.fillStyle = '#fff1d5'
-          c.strokeText(p.name, 0, -123, 140)
-          c.fillText(p.name, 0, -123, 140)
+          if (cup)
+            c.drawImage(cup, (facing === 'left' ? -26 : 26) - 24, -64 - (p.lift ?? p.step % 2) * 3, 48, 40)
+          const size = scale * pt.scale
+          tags.push({
+            x: pt.x,
+            y: pt.y - 123 * size,
+            size: 15 * size,
+            text: peerLabel(p),
+            depth: pt.depth,
+            alpha: c.globalAlpha,
+          })
         },
         life.neighbors.some((n) => n.id === p.id) ? { peer: p.id } : undefined,
         0,
         17,
+        undefined,
+        true,
       )
     }
-    for (const p of [...life.places, ...life.displays]) {
-      const stop = allStops[p.key]
+    function display(p: Display) {
+      const point = displayAnchor(p.key, p.kind, 'eye')
+      const m = buildings.get(p.key)
+      if (m) {
+        const { x, y } = point
+        if (v.y <= y) return
+        // A small cup fits on the higher shelf, clear of the table and door.
+        const size = Math.min(p.mug ? 22 : 29, m.w * 0.21)
+        const sill = (p.mug ? Math.min(51, m.h * 0.35) : Math.min(42, m.h * 0.28)) - size / 2
+        wall({ x: x - size / 2, y }, { x: x + size / 2, y }, size, () => panes(p, t), { display: p }, sill)
+        return
+      }
       sprite(
-        { x: stop.x + (p.kind === 'place' ? 37 : -37), y: stop.y - 13 },
+        point,
         42,
         42,
         () => {
@@ -288,6 +387,8 @@ export async function loadScene(area: Zone) {
         14,
       )
     }
+    frame.places.forEach(display)
+    frame.displays.forEach(display)
     for (const p of life.surprises.bubbles)
       sprite(
         p,
@@ -310,7 +411,8 @@ export async function loadScene(area: Zone) {
       )
     // Specks of reflected light on the water, petals by the trees and fireflies
     // in the grass are world points too, so they move past the lens as we walk.
-    for (let i = 0; i < 130; i++) {
+    const specks = !clear ? 0 : season === 'winter' ? 67 : 130
+    for (let i = 0; i < specks; i += lite ? 2 : 1) {
       const water = i < 67
       const x = water ? ((i * 139) % 1850) - 85 : ((i * 257) % 1640) + Math.sin(t + i) * 18
       const y = water ? 900 + ((i * 43) % 359) : (i * 197) % 886
@@ -327,16 +429,55 @@ export async function loadScene(area: Zone) {
           ? '#e1fffb'
           : phase === 'night'
             ? '#fff994'
-            : area === 'bay'
-              ? '#ffc8ca'
-              : '#fcf2bb'
+            : season === 'autumn'
+              ? '#f69e36'
+              : area === 'bay' && season === 'spring'
+                ? '#ffc8ca'
+                : '#fcf2bb'
         c.fillRect(pt.x, pt.y, pt.scale * (water ? 10 : 2.2), Math.max(1, pt.scale * 1.25))
         c.globalAlpha = 1
       })
     }
     layers.sort((a, b) => b.depth - a.depth)
-    for (const layer of layers) layer.paint()
-    grade(c, v, phase, t)
+    for (const layer of layers) {
+      if ('paint' in layer) {
+        layer.paint()
+        continue
+      }
+      const { texture, start, end, left, right, top, bottom } = layer
+      c.drawImage(
+        texture.image,
+        texture.x + texture.width * start,
+        texture.y,
+        Math.max(0.001, (end - start) * texture.width),
+        texture.height,
+        left,
+        top,
+        right - left,
+        bottom - top,
+      )
+      faces.push(layer)
+    }
+    if (tags.length) {
+      c.save()
+      c.font = 'bold 15px system-ui'
+      c.textAlign = 'center'
+      c.lineWidth = 3
+      c.strokeStyle = '#402d3b'
+      c.fillStyle = '#fff1d5'
+      for (const { x, y, size, text, alpha } of visibleTags(tags, faces)) {
+        c.setTransform(size / 15, 0, 0, size / 15, x, y)
+        c.globalAlpha = alpha
+        c.strokeText(text, 0, 0, 165)
+        c.fillText(text, 0, 0, 165)
+      }
+      c.restore()
+    }
+    if (!life.surprises.frogLeft) {
+      const hand = heldCup(c, v, me, life.extras.cup, frame.player)
+      if (hand) faces.push(hand)
+    }
+    grade(c, v, light)
     for (const m of objects) {
       const z =
         m.kind === 'lamp'
@@ -348,17 +489,23 @@ export async function loadScene(area: Zone) {
               : m.thickness
                 ? m.h * 0.32
                 : 0
-      if (!z || (phase === 'day' && m.kind !== 'fire')) continue
-      const pt = project(v, m, z)
+      if (m.thickness && v.y < m.y) continue
+      if (!z || (!light.night && !light.sunset && m.kind !== 'fire')) continue
+      const pt = m.thickness ? project(v, m, z) : billboard(v, m)
       if (!pt || pt.depth < 30 || pt.depth > 510) continue
+      if (!m.thickness) pt.y -= z * pt.scale
       const radius = Math.min(v.height * 0.3, pt.scale * (m.thickness ? 52 : 32))
       if (pt.x < -radius || pt.x > v.width + radius) continue
+      if (frontmost(faces, pt, pt.depth - 1)) continue
       c.save()
       c.globalCompositeOperation = 'screen'
-      c.globalAlpha = (phase === 'night' ? 0.9 : 0.51) + Math.sin(t * 4 + m.x) * 0.06
+      c.globalAlpha =
+        Math.max(m.kind === 'fire' ? 0.51 : 0, 0.9 * light.night + 0.51 * light.sunset) *
+        (1 + Math.sin(t * 4 + m.x) * 0.07)
       glow(c, pt.x, pt.y, radius)
       c.restore()
     }
+    if (climate) atmosphere(c, climate, phase, t, lite, v.yaw, light.sunset)
     c.restore()
   }
   return { draw, pick }

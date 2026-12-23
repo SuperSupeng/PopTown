@@ -1,4 +1,6 @@
 import type { Zone } from '../../../packs/districts'
+import { seasonalColor, type Season } from '../climate'
+import { liteDistrict } from '../streetDetail'
 import type { Context } from '../streetActors'
 import type { Model } from './layout'
 import type { Lens } from './projection'
@@ -113,6 +115,38 @@ function terrain(area: Zone, tiles: HTMLImageElement, objects: Model[]) {
     ctx.fillRect(700, 716, 202, 282)
     ctx.fillRect(117, 388, 259, 122)
   }
+  // Tie each shop to its doorstep. These foundations follow the building if
+  // the layout changes. In particular the waterside stage needs a deck.
+  for (const m of objects) {
+    if (!m.thickness) continue
+    const width = m.w * 0.87
+    const left = m.x - width / 2
+    const top = m.y - m.thickness
+    if (m.kind === 'stage') {
+      ctx.fillStyle = '#543229'
+      ctx.fillRect(left - 8, top - 3, width + 16, m.thickness + 47)
+      ctx.fillStyle = planks
+      ctx.fillRect(left - 6, top, width + 12, m.thickness + 42)
+      continue
+    }
+    ctx.fillStyle = '#665348'
+    ctx.fillRect(left, top, width, m.thickness + 4)
+    const length = Math.ceil(width / 22)
+    const stone = width / length
+    for (let row = 0; row < 3; row++) {
+      const margin = row === 2 ? Math.floor(length / 4) : 0
+      const y = m.y - 1 + row * 11
+      for (let col = margin; col < length - margin; col++) {
+        const x = left + col * stone
+        ctx.fillStyle = '#76614e'
+        ctx.fillRect(x, y, stone + 0.5, 12)
+        ctx.fillStyle = ['#b99979', '#c9ae88', '#cfb591'][(row * 5 + col * 7) % 3]
+        ctx.fillRect(x + 0.5, y, stone - 0.7, 10)
+        ctx.fillStyle = '#ffe8ba'
+        ctx.fillRect(x + 1, y + 0.5, stone - 1.5, 1)
+      }
+    }
+  }
   for (const m of objects) {
     if (m.kind === 'boat' || m.kind === 'sign') continue
     const tree = m.kind === 'oak' || m.kind === 'cherry'
@@ -137,8 +171,8 @@ function terrain(area: Zone, tiles: HTMLImageElement, objects: Model[]) {
 // so a paving stone close to the camera doesn't jump a whole texel per step.
 function mix(a: number, b: number, t: number) {
   const s = 256 - t
-  const rb = (a & 0xff00ff) * s + (b & 0xff00ff) * t
-  const g = (a & 0xff00) * s + (b & 0xff00) * t
+  const rb = Math.imul(a & 0xff00ff, s) + Math.imul(b & 0xff00ff, t)
+  const g = Math.imul(a & 0xff00, s) + Math.imul(b & 0xff00, t)
   return 0xff000000 | ((rb >>> 8) & 0xff00ff) | ((g >>> 8) & 0xff00)
 }
 
@@ -146,15 +180,30 @@ function mix(a: number, b: number, t: number) {
 // world vector per row, sampling the prelit texture without copying a canvas
 // for each scanline. Cache the finished sky and ground when standing still.
 export function landscape(area: Zone, ground: HTMLImageElement, sky: HTMLImageElement, objects: Model[]) {
-  const field = terrain(area, ground, objects)
+  const lite = liteDistrict(area)
   const back = surface(1, 1),
     floor = surface(1, 1)
+  const field = terrain(area, ground, objects)
   const { width: stride, height: limit } = field
-  const data = new Uint32Array(field.getContext('2d')!.getImageData(0, 0, stride, limit).data.buffer)
+  const pixels = field.getContext('2d')!.getImageData(0, 0, stride, limit).data
   field.width = 1
+  const data = new Uint32Array(pixels.buffer)
+  // Only land can change colour. Retain the original paint once, then
+  // restore it before tinting so season changes never compound.
+  const land = pixels.subarray(0, stride * (144 + 884) * 4)
+  let original: Uint8ClampedArray | undefined
+  let painted: Season = 'spring'
   let rows: ImageData | undefined
+  let out: Uint32Array
   let old: Lens | undefined
-  return (c: Context, v: Lens) => {
+  return (c: Context, v: Lens, season: Season = 'spring') => {
+    if (season !== painted) {
+      if (!original) original = land.slice()
+      else land.set(original)
+      seasonalColor(land, season)
+      painted = season
+      old = undefined
+    }
     const { width: w, height: h, horizon, f } = v
     if (
       !old ||
@@ -163,25 +212,29 @@ export function landscape(area: Zone, ground: HTMLImageElement, sky: HTMLImageEl
       old.x !== v.x ||
       old.y !== v.y ||
       v.yaw !== old.yaw ||
+      v.f !== old.f ||
+      v.setback !== old.setback ||
       v.horizon !== old.horizon ||
       old.eye !== v.eye
     ) {
-      const ratio = Math.min(1, 1600 / w, 1080 / h)
-      const W = Math.round(w * ratio),
-        H = Math.round(h * ratio)
+      // Only the projected landscape changes resolution. Window panels,
+      // actor frames and hit tests still use the actual viewport.
+      const ratio = lite ? Math.min(1, 640 / w, 432 / h) : Math.min(1, 1024 / w, 720 / h)
+      const W = Math.max(1, Math.round(w * ratio)),
+        H = Math.max(1, Math.round(h * ratio))
       if (back.canvas.width !== W || back.canvas.height !== H) {
         back.canvas.width = W
         back.canvas.height = H
       }
       const half = W / 2,
-        skyW = Math.max(Math.PI * f * ratio, H * 1.7),
+        skyW = Math.ceil(Math.max(Math.PI * f * ratio, H * 1.7, half)),
         skyH = skyW * 0.5
       const edge = horizon * ratio,
         pan = (((v.yaw / Math.PI + 0.5) % 2) + 2) % 2
       back.fillStyle = '#0074ba'
       back.fillRect(0, 0, W, H)
       for (let i = -1; i <= 3; i++) {
-        const dx = half + (i - pan) * skyW
+        const dx = Math.round(half + (i - pan) * skyW)
         if (dx > W || dx + skyW < 0) continue
         back.save()
         back.translate(dx, edge - skyH * 0.95)
@@ -189,30 +242,34 @@ export function landscape(area: Zone, ground: HTMLImageElement, sky: HTMLImageEl
           back.translate(skyW, 0)
           back.scale(-1, 1)
         }
-        back.drawImage(sky, 0, 0, skyW + 1, skyH)
+        back.drawImage(sky, 0, 0, skyW, skyH)
         back.restore()
       }
       const focal = f * ratio
-      const first = Math.floor(edge + (v.eye * focal) / 1600)
+      const first = Math.min(H - 1, Math.max(0, Math.floor(edge + (v.eye * focal) / (1600 + v.setback))))
       const n = H - first
-      if (!rows || rows.width !== W || rows.height !== n) {
+      // Allocate in bands so small changes of camera pitch reuse storage.
+      if (!rows || rows.width !== W || rows.height < n || rows.height > H + 64) {
+        const capacity = Math.ceil(n / 64) * 64
         floor.canvas.width = W
-        floor.canvas.height = n
-        rows = floor.createImageData(W, n)
+        floor.canvas.height = capacity
+        rows = floor.createImageData(W, capacity)
+        out = new Uint32Array(rows.data.buffer)
       }
-      const out = new Uint32Array(rows.data.buffer)
       const centerX = v.x + 144,
         centerY = v.y + 144
       for (let y = first, j = 0; y < H; y++) {
         const k = v.eye / (y + 0.5 - edge),
-          d = focal * k
-        const dx = v.cos * k,
-          dy = v.sin * k
-        let x0 = centerX + v.sin * d - dx * half,
-          y0 = centerY - v.cos * d - dy * half
+          d = focal * k - v.setback
+        // Increment 16.16 texture coordinates instead of flooring two
+        // floats and rebuilding both fractional weights at every pixel.
+        const dx = Math.round(v.cos * k * 65536),
+          dy = Math.round(v.sin * k * 65536)
+        let x0 = Math.round((centerX + v.sin * d) * 65536 - dx * (half - 0.5)),
+          y0 = Math.round((centerY - v.cos * d) * 65536 - dy * (half - 0.5))
         for (let x = 0; x < W; x++, x0 += dx, y0 += dy) {
-          let u = Math.floor(x0),
-            b = Math.floor(y0)
+          let u = x0 >> 16,
+            b = y0 >> 16
           if (b >= limit - 1 || b < 0 || u < 0 || u >= stride - 1) {
             u = (((u % 1512) + 1512) % 1512) + 145
             b = 1210 + Math.abs(b % 231)
@@ -222,22 +279,24 @@ export function landscape(area: Zone, ground: HTMLImageElement, sky: HTMLImageEl
           const index = b * stride + u
           if (k >= 1) out[j++] = data[index]
           else {
-            const tx = ((x0 - u) * 256) | 0
-            const ty = ((y0 - b) * 256) | 0
+            const tx = (x0 >>> 8) & 255
+            const ty = (y0 >>> 8) & 255
             const row = index + stride
             out[j++] = mix(mix(data[index], data[index + 1], tx), mix(data[row], data[row + 1], tx), ty)
           }
         }
       }
       floor.putImageData(rows, 0, 0)
-      back.drawImage(floor.canvas, 0, first)
+      back.drawImage(floor.canvas, 0, 0, W, n, 0, first, W, n)
       const haze = back.createLinearGradient(0, edge - 6, 0, first + H * 0.084)
       haze.addColorStop(0, '#d5f1efb9')
       haze.addColorStop(1, '#fbe2b700')
       back.fillStyle = haze
-      back.fillRect(0, edge - 6, W, H)
+      back.fillRect(0, edge - 6, W, first + H * 0.084 - edge + 6)
       old = v
     }
+    c.imageSmoothingEnabled = false
     c.drawImage(back.canvas, 0, 0, w, h)
+    c.imageSmoothingEnabled = true
   }
 }
